@@ -1,6 +1,7 @@
 #pragma once
 
 #include "services/power/WallpaperPowerStateManager.h"
+#include "services/LogManager.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>

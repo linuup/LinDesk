@@ -424,10 +424,14 @@ export const App: React.FC = () => {
     addToast('info', enabled ? '开发热更新已开启' : '开发热更新已关闭', enabled ? '保存组件代码时将自动重载桌面 UI' : '已停止监听组件代码变动');
   };
 
-  const handleSaveWidgetSettings = (widgetId: string, settings: Record<string, any>) => {
+  const handleSaveWidgetSettings = (widgetId: string, settings: Record<string, any>, silent = false) => {
     ipc.send('save_widget_settings', { widgetId, settings });
-    addToast('success', '组件配置已保存');
-    refreshState();
+    if (!silent) {
+      addToast('success', '组件配置已保存');
+      refreshState();
+    } else {
+      setWidgets(prev => prev.map(w => w.id === widgetId ? { ...w, settingsValues: { ...(w.settingsValues || {}), ...settings } } : w));
+    }
   };
 
   const handleApplyWallpaper = (id: string, packagePath?: string) => {

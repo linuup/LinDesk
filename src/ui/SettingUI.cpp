@@ -313,20 +313,13 @@ void SettingUI::closeEvent(QCloseEvent* event)
 
     const bool forceQuit = QCoreApplication::instance() &&
         QCoreApplication::instance()->property("LinDeskForceQuit").toBool();
-    const bool minimizeToTray = settings.value("General/MinimizeToTray", true).toBool();
-    if (forceQuit || !minimizeToTray) {
-        if (QCoreApplication::instance()) {
-            QCoreApplication::instance()->setProperty("LinDeskForceQuit", true);
-        }
+    if (forceQuit) {
         event->accept();
         QWidget::closeEvent(event);
-        if (!forceQuit) {
-            QCoreApplication::quit();
-        }
         return;
     }
 
-    // 开启「最小化到托盘」时：关闭设置窗口仅隐藏窗口，保持 LinDesk 在系统托盘运行
+    // 关闭设置窗口仅隐藏面板本身，绝不终止 LinDesk 桌面宿主进程
     event->ignore();
     hide();
 }

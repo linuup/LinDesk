@@ -15,6 +15,7 @@
 #include <QQueue>
 #include <QPainter>
 #include <QXmlStreamReader>
+#include <commoncontrols.h>
 
 QIcon SysInfoUtil::ExtractIconFromExe(const QString& exePath, int iconIndex)
 {
@@ -210,11 +211,12 @@ QString SysInfoUtil::GetRobustWallpaperPath()
     QString path;
 
     // 1. Try IDesktopWallpaper (Recommended for Win10/11)
-    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    if (SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE) {
+    const HRESULT initHr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    const bool shouldUninit = SUCCEEDED(initHr);
+    if (shouldUninit || initHr == RPC_E_CHANGED_MODE) {
         IDesktopWallpaper* pDesktopWallpaper = nullptr;
-        hr = CoCreateInstance(CLSID_DesktopWallpaper, NULL, CLSCTX_ALL, IID_IDesktopWallpaper, (void**)&pDesktopWallpaper);
-        if (SUCCEEDED(hr)) {
+        HRESULT hr = CoCreateInstance(CLSID_DesktopWallpaper, NULL, CLSCTX_ALL, IID_IDesktopWallpaper, (void**)&pDesktopWallpaper);
+        if (SUCCEEDED(hr) && pDesktopWallpaper) {
             LPWSTR wallpaperPath = nullptr;
             // Get wallpaper for the primary monitor (NULL uses the default if not multi-monitor specific)
             hr = pDesktopWallpaper->GetWallpaper(NULL, &wallpaperPath);
@@ -224,7 +226,7 @@ QString SysInfoUtil::GetRobustWallpaperPath()
             }
             pDesktopWallpaper->Release();
         }
-        if (hr != RPC_E_CHANGED_MODE) CoUninitialize();
+        if (shouldUninit) CoUninitialize();
     }
 
     if (isValidWallpaper(path)) return path;
@@ -353,10 +355,10 @@ QImage SysInfoUtil::autoCropImage(const QImage& source, bool* wasCropped)
 	return cropped.scaled(source.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
 }
 
-QPixmap SysInfoUtil::sanitizeFolderPreviewMatte(const QPixmap& source)
+QImage SysInfoUtil::sanitizeFolderPreviewMatteImage(const QImage& source)
 {
     if (source.isNull()) return source;
-    QImage image = source.toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = source.convertToFormat(QImage::Format_ARGB32);
     if (image.isNull() || image.width() < 8 || image.height() < 8) return source;
 
     const int width = image.width();
@@ -506,7 +508,13 @@ QPixmap SysInfoUtil::sanitizeFolderPreviewMatte(const QPixmap& source)
         result = cropped;
     }
 
-    return QPixmap::fromImage(result);
+    return result;
+}
+
+QPixmap SysInfoUtil::sanitizeFolderPreviewMatte(const QPixmap& source)
+{
+    if (source.isNull()) return source;
+    return QPixmap::fromImage(sanitizeFolderPreviewMatteImage(source.toImage()));
 }
 
 namespace {
@@ -982,3 +990,142 @@ QIcon SysInfoUtil::CreateDocumentPlateIcon(const QIcon& innerIcon, int targetSid
     return QIcon(composite);
 }
 
+
+namespace {
+// 从系统图像列表取出指定索引的位图，SHIL_EXTRALARGE 为 48px，SHIL_JUMBO 为 256px 画布
+QImage imageFromSysImageList(int imageListType, int iIcon)
+{
+    if (iIcon < 0) {
+        return QImage();
+    }
+    Microsoft::WRL::ComPtr<IImageList> imageList;
+    if (FAILED(SHGetImageList(imageListType, IID_IImageList, reinterpret_cast<void**>(imageList.GetAddressOf()))) || !imageList) {
+        return QImage();
+    }
+    HICON hIcon = nullptr;
+    if (FAILED(imageList->GetIcon(iIcon, ILD_TRANSPARENT, &hIcon)) || !hIcon) {
+        return QImage();
+    }
+    QImage img = QtWin::fromHICON(hIcon).toImage();
+    DestroyIcon(hIcon);
+    if (img.isNull()) {
+        return QImage();
+    }
+    return img.convertToFormat(QImage::Format_ARGB32);
+}
+
+QRect opaqueBounds(const QImage& img)
+{
+    int minX = img.width(), minY = img.height(), maxX = -1, maxY = -1;
+    for (int y = 0; y < img.height(); ++y) {
+        const QRgb* line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            if (qAlpha(line[x]) > 0) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+    if (maxX < 0) {
+        return QRect();
+    }
+    return QRect(QPoint(minX, minY), QPoint(maxX, maxY));
+}
+
+// 图标资源缺少 256px 帧时，Windows 会把最大可用帧原样贴在 Jumbo 画布左上角
+// 这里识别这种情况并裁回真实帧尺寸，避免后续把 48px 内容当作 256px 缩放成小图或插值放大
+QImage normalizeJumboImage(const QImage& jumbo)
+{
+    if (jumbo.isNull()) {
+        return QImage();
+    }
+    const QRect bounds = opaqueBounds(jumbo);
+    if (bounds.isNull()) {
+        return QImage();
+    }
+    const bool paddedSmallFrame = bounds.right() < jumbo.width() / 2 && bounds.bottom() < jumbo.height() / 2;
+    if (!paddedSmallFrame) {
+        return jumbo;
+    }
+    static const int kStandardSides[] = { 16, 20, 24, 32, 40, 48, 64, 72, 96, 128 };
+    const int extent = qMax(bounds.right(), bounds.bottom()) + 1;
+    int realSide = extent;
+    for (int s : kStandardSides) {
+        if (s >= extent) {
+            realSide = s;
+            break;
+        }
+    }
+    return jumbo.copy(0, 0, realSide, realSide);
+}
+} // namespace
+
+QIcon SysInfoUtil::IconFromSysImageIndex(int iIcon, int side)
+{
+    const int targetSide = (side > 0) ? side : 48;
+    QIcon icon;
+    const QImage extraLarge = imageFromSysImageList(SHIL_EXTRALARGE, iIcon);
+    if (!extraLarge.isNull()) {
+        icon.addPixmap(QPixmap::fromImage(extraLarge));
+    }
+    if (targetSide <= 48) {
+        return icon;
+    }
+    QImage jumbo = normalizeJumboImage(imageFromSysImageList(SHIL_JUMBO, iIcon));
+    if (jumbo.isNull()) {
+        return icon;
+    }
+    const int baseSide = extraLarge.isNull() ? 0 : extraLarge.width();
+    if (jumbo.width() <= baseSide) {
+        // 源资源最大只有 48px 帧，保持真实分辨率，不制造伪高清
+        return icon;
+    }
+    if (jumbo.width() > targetSide || jumbo.height() > targetSide) {
+        jumbo = jumbo.scaled(targetSide, targetSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    icon.addPixmap(QPixmap::fromImage(jumbo));
+    return icon;
+}
+
+QIcon SysInfoUtil::LoadBestFileIcon(const QString& path, int side)
+{
+    const QString trimmed = path.trimmed();
+    if (trimmed.isEmpty()) {
+        return QIcon();
+    }
+    const std::wstring nativePath = QDir::toNativeSeparators(trimmed).toStdWString();
+    SHFILEINFOW sfi = {};
+    if (SHGetFileInfoW(nativePath.c_str(), 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX)) {
+        const QIcon icon = IconFromSysImageIndex(sfi.iIcon, side);
+        if (!icon.isNull()) {
+            return icon;
+        }
+    }
+    // 物理文件不可访问时按扩展名关联取系统图标
+    const QString suffix = QFileInfo(trimmed).suffix();
+    if (!suffix.isEmpty()) {
+        const std::wstring extName = (QStringLiteral(".") + suffix).toStdWString();
+        sfi = {};
+        if (SHGetFileInfoW(extName.c_str(), FILE_ATTRIBUTE_NORMAL, &sfi, sizeof(sfi), SHGFI_USEFILEATTRIBUTES | SHGFI_SYSICONINDEX)) {
+            const QIcon icon = IconFromSysImageIndex(sfi.iIcon, side);
+            if (!icon.isNull()) {
+                return icon;
+            }
+        }
+    }
+    return LoadShellItemIcon(trimmed, side);
+}
+
+QIcon SysInfoUtil::LoadBestPidlIcon(const void* pidl, int side)
+{
+    if (!pidl) {
+        return QIcon();
+    }
+    SHFILEINFOW sfi = {};
+    if (SHGetFileInfoW(reinterpret_cast<LPCWSTR>(pidl), 0, &sfi, sizeof(sfi), SHGFI_PIDL | SHGFI_SYSICONINDEX)) {
+        return IconFromSysImageIndex(sfi.iIcon, side);
+    }
+    return QIcon();
+}

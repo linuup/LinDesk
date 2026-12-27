@@ -2,6 +2,7 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include <QDebug>
+#include <cstring>
 
 namespace LinCef {
 
@@ -55,29 +56,68 @@ void CefOsrRenderHandler::OnPaint(CefRefPtr<CefBrowser> browser,
         return;
     }
 
-    // Format_ARGB32_Premultiplied corresponds directly to Chromium's BGRA32 pre-multiplied surface on Windows
-    const QImage frame(static_cast<const uchar*>(buffer),
-                       width,
-                       height,
-                       width * 4,
-                       QImage::Format_ARGB32_Premultiplied);
-
-    QImage clonedFrame = frame.copy();
     float dpr = 1.0f;
     if (QScreen* screen = QGuiApplication::primaryScreen()) {
         dpr = static_cast<float>(screen->devicePixelRatio());
     }
-    if (dpr > 0.0f) {
-        clonedFrame.setDevicePixelRatio(dpr);
-    }
+
+    const int stride = width * 4;
+    const auto* srcBytes = static_cast<const uchar*>(buffer);
+
+    const bool needFullRealloc =
+        m_backingStore.isNull() ||
+        m_backingStore.width() != width ||
+        m_backingStore.height() != height ||
+        m_backingStore.format() != QImage::Format_ARGB32_Premultiplied;
 
     QVector<QRect> qtDirtyRects;
     qtDirtyRects.reserve(static_cast<int>(dirtyRects.size()));
-    for (const auto& r : dirtyRects) {
-        qtDirtyRects.append(QRect(r.x, r.y, r.width, r.height));
+
+    if (needFullRealloc) {
+        m_backingStore = QImage(width, height, QImage::Format_ARGB32_Premultiplied);
+        if (dpr > 0.0f) {
+            m_backingStore.setDevicePixelRatio(dpr);
+        }
+        std::memcpy(m_backingStore.bits(), srcBytes, static_cast<size_t>(stride) * static_cast<size_t>(height));
+        for (const auto& r : dirtyRects) {
+            qtDirtyRects.append(QRect(r.x, r.y, r.width, r.height));
+        }
+    } else {
+        if (dpr > 0.0f && !qFuzzyCompare(static_cast<float>(m_backingStore.devicePixelRatio()), dpr)) {
+            m_backingStore.setDevicePixelRatio(dpr);
+        }
+
+        // Direct in-place update on the UI thread avoids QImage::detach() full-frame reallocation/copy.
+        uchar* dstBytes = const_cast<uchar*>(m_backingStore.constBits());
+        const qint64 totalPixels = static_cast<qint64>(width) * static_cast<qint64>(height);
+        qint64 dirtyPixels = 0;
+
+        for (const auto& r : dirtyRects) {
+            const int x0 = qBound(0, r.x, width);
+            const int y0 = qBound(0, r.y, height);
+            const int x1 = qBound(x0, r.x + r.width, width);
+            const int y1 = qBound(y0, r.y + r.height, height);
+            if (x1 > x0 && y1 > y0) {
+                qtDirtyRects.append(QRect(x0, y0, x1 - x0, y1 - y0));
+                dirtyPixels += static_cast<qint64>(x1 - x0) * static_cast<qint64>(y1 - y0);
+            }
+        }
+
+        if (qtDirtyRects.isEmpty() || dirtyPixels * 4 >= totalPixels * 3) {
+            std::memcpy(dstBytes, srcBytes, static_cast<size_t>(stride) * static_cast<size_t>(height));
+        } else {
+            for (const QRect& r : qtDirtyRects) {
+                const size_t rowBytes = static_cast<size_t>(r.width()) * 4;
+                const size_t xOffsetBytes = static_cast<size_t>(r.x()) * 4;
+                for (int y = r.y(); y < r.y() + r.height(); ++y) {
+                    const size_t rowOffset = static_cast<size_t>(y) * static_cast<size_t>(stride) + xOffsetBytes;
+                    std::memcpy(dstBytes + rowOffset, srcBytes + rowOffset, rowBytes);
+                }
+            }
+        }
     }
 
-    emit frameReady(m_widgetId, clonedFrame, qtDirtyRects);
+    emit frameReady(m_widgetId, m_backingStore, qtDirtyRects);
 }
 
 void CefOsrRenderHandler::OnImeCompositionRangeChanged(CefRefPtr<CefBrowser> browser,
@@ -87,12 +127,11 @@ void CefOsrRenderHandler::OnImeCompositionRangeChanged(CefRefPtr<CefBrowser> bro
     Q_UNUSED(browser);
     Q_UNUSED(selected_range);
     if (character_bounds.empty()) {
-        emit imeCompositionRangeChanged(m_widgetId, QRect());
         return;
     }
 
     const auto& lastBound = character_bounds.back();
-    const QRect cursorRect(lastBound.x, lastBound.y, lastBound.width, lastBound.height);
+    const QRect cursorRect(lastBound.x, lastBound.y, qMax(lastBound.width, 1), qMax(lastBound.height, 20));
     emit imeCompositionRangeChanged(m_widgetId, cursorRect);
 }
 

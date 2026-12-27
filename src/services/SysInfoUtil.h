@@ -128,6 +128,7 @@ namespace SysInfoUtil{
     QImage autoCropImage(const QImage& image, bool* wasCropped = nullptr);
 
     // 文件夹图标背景清理
+    QImage sanitizeFolderPreviewMatteImage(const QImage& source);
     QPixmap sanitizeFolderPreviewMatte(const QPixmap& source);
 
     // 微软商店应用 (UWP/MSIX) 与 Shell 项图标兼容加载及空白文件兜底
@@ -139,6 +140,14 @@ namespace SysInfoUtil{
 
     // 现代文档白板衬底 (Document Plate) 渲染合成，消除低分辨率安装包/文档图标被粗暴放大导致的模糊
     QIcon CreateDocumentPlateIcon(const QIcon& innerIcon, int targetSide = 256);
+
+    // 统一高清 Shell 图标管线：从系统图像列表按真实物理分辨率组装多尺寸 QIcon
+    // Jumbo 列表中左上角填充的小图标会被识别并裁回真实尺寸，绝不把 48px 图标当 256px 使用
+    QIcon IconFromSysImageIndex(int iIcon, int side);
+    // 按路径获取图标：系统图像索引优先，扩展名关联次之，IShellItemImageFactory 兜底
+    QIcon LoadBestFileIcon(const QString& path, int side);
+    // 按 PIDL 获取图标，用于特殊文件夹
+    QIcon LoadBestPidlIcon(const void* pidl, int side);
 }
 
 /* General helper functions. */

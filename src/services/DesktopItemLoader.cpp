@@ -204,13 +204,17 @@ QList<DisplayNameOverride> DesktopItemLoader::displayNameOverrides()
 
 QString DesktopItemLoader::applyDisplayNameOverride(const QString& filePath, const QString& originalName)
 {
+    static const QList<DisplayNameOverride> kOverrides = displayNameOverrides();
+    if (kOverrides.isEmpty() || !filePath.contains(QStringLiteral("WPSDrive"), Qt::CaseInsensitive)) {
+        return originalName;
+    }
+
     const QString key = normalizedExistingPath(filePath);
     if (key.isEmpty()) {
         return originalName;
     }
 
-    const auto overrides = displayNameOverrides();
-    for (const DisplayNameOverride& o : overrides) {
+    for (const DisplayNameOverride& o : kOverrides) {
         if (o.normalizedPath == key) {
             const bool isZh = QLocale::system().name().startsWith(QStringLiteral("zh"), Qt::CaseInsensitive);
             return isZh ? o.zhName : o.enName;

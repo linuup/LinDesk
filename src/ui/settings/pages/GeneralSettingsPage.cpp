@@ -99,7 +99,7 @@ void GeneralSettingsPage::initUI()
     addTile(0, 0, 0xE7F8, tr("Desktop"), tr("Customize desktop experience and settings."), 1);
     addTile(0, 1, 0xECAA, tr("Context Menu"), tr("Manage right-click menu items and filtering rules."), 2);
     addTile(1, 0, 0xF133, tr("Box"), tr("Adjust Box interface and interaction."), 3);
-    addTile(1, 1, 0, tr("壁纸与小组件"), tr("Configure live wallpapers, desktop widgets, and runtime."), 4, QStringLiteral(":/Assets/hub_icon.png"));
+    addTile(1, 1, 0, tr("壁纸与小组件"), tr("Configure LinDesk Hub, desktop widgets, and runtime."), 4, QStringLiteral(":/Assets/hub_icon.png"));
 
     tileLayout->setColumnStretch(0, 1);
     tileLayout->setColumnStretch(1, 1);
@@ -137,15 +137,36 @@ void GeneralSettingsPage::initUI()
     statusLayout->addWidget(createSwitchRow(glyph(0xE7E6), tr("Launch at Login"), tr("Automatically start LinDesk when you sign in to Windows."), m_autoStartToggle, statusPanel));
     statusLayout->addWidget(createDivider(statusPanel));
 
-    // Toggle: Minimize to Tray
+    // Toggle: Show System Tray Icon
     m_trayOnlyToggle = new FluentToggleSwitch(this);
-    m_trayOnlyToggle->setChecked(settings.value("General/MinimizeToTray", true).toBool());
+    const bool showTray = LinDesktop::primaryInstance()
+        ? LinDesktop::primaryInstance()->shouldShowTrayIcon()
+        : settings.value("General/ShowTrayIcon", settings.value("General/MinimizeToTray", true)).toBool();
+    m_trayOnlyToggle->setChecked(showTray);
     connect(m_trayOnlyToggle, &FluentToggleSwitch::toggled, this, [configPath](bool checked){
-        QSettings s(configPath, QSettings::IniFormat);
-        s.setValue("General/MinimizeToTray", checked);
-        s.sync();
+        if (LinDesktop* desk = LinDesktop::primaryInstance()) {
+            desk->setTrayIconEnabled(checked);
+        } else {
+            QSettings s(configPath, QSettings::IniFormat);
+            s.setValue("General/ShowTrayIcon", checked);
+            s.setValue("General/MinimizeToTray", checked);
+            s.sync();
+        }
     });
-    statusLayout->addWidget(createSwitchRow(glyph(0xE921), tr("Minimize to Tray"), tr("Keep LinDesk running in the system tray when the window closes."), m_trayOnlyToggle, statusPanel));
+    if (LinDesktop* desk = LinDesktop::primaryInstance()) {
+        connect(desk, &LinDesktop::trayIconPreferenceChanged, this, [this](bool enabled) {
+            if (m_trayOnlyToggle && m_trayOnlyToggle->checked() != enabled) {
+                const QSignalBlocker blocker(m_trayOnlyToggle);
+                m_trayOnlyToggle->setChecked(enabled);
+            }
+        });
+    }
+    statusLayout->addWidget(createSwitchRow(
+        glyph(0xE921),
+        tr("Show System Tray Icon"),
+        tr("Display the LinDesk icon in the bottom-right system tray. When disabled, the icon stays hidden and only appears temporarily if a desktop layer anomaly is detected."),
+        m_trayOnlyToggle,
+        statusPanel));
     statusLayout->addWidget(createDivider(statusPanel));
 
     // Toggle: OpenGL Rendering

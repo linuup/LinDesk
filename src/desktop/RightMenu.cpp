@@ -29,6 +29,8 @@
 #include <QJsonValue>
 #include <QOperatingSystemVersion>
 #include <QTimer>
+#include <QThreadPool>
+#include <atomic>
 #include <Windows.h>
 #include <functional>
 #include <shellapi.h>
@@ -153,32 +155,41 @@ void openUriWithShell(const wchar_t* uri)
 
 void advanceDesktopWallpaper()
 {
-    const HRESULT initHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    const bool shouldUninit = SUCCEEDED(initHr);
-    if (FAILED(initHr) && initHr != RPC_E_CHANGED_MODE) {
-        qWarning() << "[RightMenu] CoInitializeEx failed for wallpaper advance:" << Qt::hex << initHr;
+    static std::atomic<bool> s_advancing{false};
+    if (s_advancing.exchange(true)) {
         return;
     }
 
-    IDesktopWallpaper* wallpaper = nullptr;
-    const HRESULT createHr = CoCreateInstance(CLSID_DesktopWallpaper,
-        nullptr,
-        CLSCTX_ALL,
-        IID_IDesktopWallpaper,
-        reinterpret_cast<void**>(&wallpaper));
-    if (SUCCEEDED(createHr) && wallpaper) {
-        const HRESULT advanceHr = wallpaper->AdvanceSlideshow(nullptr, DSD_FORWARD);
-        if (FAILED(advanceHr)) {
-            qWarning() << "[RightMenu] AdvanceSlideshow failed:" << Qt::hex << advanceHr;
+    QThreadPool::globalInstance()->start([]() {
+        const HRESULT initHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        const bool shouldUninit = SUCCEEDED(initHr);
+        if (FAILED(initHr) && initHr != RPC_E_CHANGED_MODE) {
+            qWarning() << "[RightMenu] CoInitializeEx failed for wallpaper advance:" << Qt::hex << initHr;
+            s_advancing.store(false);
+            return;
         }
-        wallpaper->Release();
-    } else {
-        qWarning() << "[RightMenu] Failed to create IDesktopWallpaper:" << Qt::hex << createHr;
-    }
 
-    if (shouldUninit) {
-        CoUninitialize();
-    }
+        IDesktopWallpaper* wallpaper = nullptr;
+        const HRESULT createHr = CoCreateInstance(CLSID_DesktopWallpaper,
+            nullptr,
+            CLSCTX_ALL,
+            IID_IDesktopWallpaper,
+            reinterpret_cast<void**>(&wallpaper));
+        if (SUCCEEDED(createHr) && wallpaper) {
+            const HRESULT advanceHr = wallpaper->AdvanceSlideshow(nullptr, DSD_FORWARD);
+            if (FAILED(advanceHr)) {
+                qWarning() << "[RightMenu] AdvanceSlideshow failed:" << Qt::hex << advanceHr;
+            }
+            wallpaper->Release();
+        } else {
+            qWarning() << "[RightMenu] Failed to create IDesktopWallpaper:" << Qt::hex << createHr;
+        }
+
+        if (shouldUninit) {
+            CoUninitialize();
+        }
+        s_advancing.store(false);
+    });
 }
 
 QString sanitizeIconFileName(QString value)
@@ -203,7 +214,8 @@ QString saveShellMenuBitmapIcon(HBITMAP bitmap, const QString& commandId, const 
         return QString();
     }
 
-    const QString fileName = QStringLiteral("%1_%2.png").arg(prefix, sanitizeIconFileName(commandId));
+    // 文件名带源尺寸标记，源尺寸升级后旧的低分辨率缓存自动失效
+    const QString fileName = QStringLiteral("%1_%2_s32.png").arg(prefix, sanitizeIconFileName(commandId));
     const QString basePath = QCoreApplication::applicationDirPath() + QStringLiteral("/Win11ContextMenu");
     const QString lightFile = basePath + QStringLiteral("/light/") + fileName;
     if (QFile::exists(lightFile)) {
@@ -531,7 +543,7 @@ void RightMenu::initializeCustomMenu()
     connect(m_createBoxAction, &QAction::triggered, this, QOverload<>::of(&RightMenu::onCreateBox));
     m_customMenu->addAction(m_createBoxAction);
 
-    m_wallpaperStudioAction = new QAction(tr("Live Wallpaper & Studio..."), linDeskMenu);
+    m_wallpaperStudioAction = new QAction(tr("LinDesk Hub"), linDeskMenu);
     m_wallpaperStudioAction->setIcon(QIcon(":/Assets/hub_icon.png"));
     connect(m_wallpaperStudioAction, &QAction::triggered, this, &RightMenu::onWallpaperStudio);
     linDeskMenu->addAction(m_wallpaperStudioAction);
@@ -1093,7 +1105,7 @@ QJsonArray RightMenu::buildWindows11DesktopMenuItems(const ShellMenuCommandSessi
     sortItems.append(actionItem(shellMenuText("Date modified", "修改日期"), QStringLiteral("sort_date"), true, true, m_sortByDateAction && m_sortByDateAction->isChecked()));
 
     QJsonArray linDeskItems;
-    const QJsonObject studioItem = desktopActionItem(tr("Live Wallpaper & Studio..."), QStringLiteral("wallpaper_studio"), QStringLiteral("WallpaperStudio.png"));
+    const QJsonObject studioItem = desktopActionItem(tr("LinDesk Hub"), QStringLiteral("wallpaper_studio"), QStringLiteral("WallpaperStudio.png"));
     if (!studioItem.isEmpty()) {
         linDeskItems.append(studioItem);
     }

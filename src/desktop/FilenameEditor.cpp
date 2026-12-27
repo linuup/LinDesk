@@ -2,14 +2,64 @@
 
 #include <QAbstractTextDocumentLayout>
 #include <QFileInfo>
-#include <QRegularExpression>
-#include <QRegularExpressionValidator>
+#include <QMimeData>
 #include <QScrollBar>
-#include <QTextDocument>
-#include <QTextCursor>
+#include <QSignalBlocker>
 #include <QTextBlockFormat>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTextOption>
 #include <QtMath>
+#include <windows.h>
+
+namespace {
+
+bool isIllegalWindowsFilenameChar(QChar ch)
+{
+    const ushort code = ch.unicode();
+    if (code < 32) {
+        return true;
+    }
+    switch (code) {
+    case '\\':
+    case '/':
+    case ':':
+    case '*':
+    case '?':
+    case '"':
+    case '<':
+    case '>':
+    case '|':
+        return true;
+    default:
+        return false;
+    }
+}
+
+QString sanitizeFilenameChars(const QString& input, bool* hadInvalidOut = nullptr)
+{
+    QString filtered;
+    filtered.reserve(input.size());
+    bool hadInvalid = false;
+
+    for (const QChar ch : input) {
+        if (ch == QLatin1Char('\r') || ch == QLatin1Char('\n')) {
+            continue;
+        }
+        if (isIllegalWindowsFilenameChar(ch)) {
+            hadInvalid = true;
+            continue;
+        }
+        filtered.append(ch);
+    }
+
+    if (hadInvalidOut) {
+        *hadInvalidOut = hadInvalid;
+    }
+    return filtered;
+}
+
+} // namespace
 
 FilenameEditor::FilenameEditor(QWidget* parent)
     : QTextEdit(parent)
@@ -38,60 +88,72 @@ FilenameEditor::FilenameEditor(QWidget* parent)
         "}"
     );
 
-    // Windows illegal chars: \ / : * ? \" < > |
-    QRegularExpression rx("[^\\\\/:*?\"<>|]*");
-    auto* validator = new QRegularExpressionValidator(rx, this);
-    connect(this, &QTextEdit::textChanged, this, [this, validator]() {
-        QString current = toPlainText();
-        if (current.size() > 255) {
-            current = current.left(255);
+    connect(this, &QTextEdit::textChanged, this, [this]() {
+        const QString raw = toPlainText();
+        bool hadInvalid = false;
+        QString current = sanitizeFilenameChars(raw, &hadInvalid);
+
+        bool wasTruncated = false;
+        if (current.size() > m_maxLength) {
+            current = current.left(m_maxLength);
+            wasTruncated = true;
         }
 
-        int pos = 0;
-        if (validator->validate(current, pos) != QValidator::Acceptable) {
-            QString filtered;
-            filtered.reserve(current.size());
-            for (const QChar ch : current) {
-                QString one(ch);
-                int singlePos = 0;
-                if (validator->validate(one, singlePos) == QValidator::Acceptable) {
-                    filtered.append(ch);
-                }
+        if (current != raw) {
+            const int oldPos = textCursor().position();
+            {
+                QSignalBlocker blocker(this);
+                setPlainText(current);
+                applyCenteredFormat();
+                QTextCursor cursor = textCursor();
+                cursor.setPosition(qMin(oldPos, current.size()));
+                setTextCursor(cursor);
             }
-            current = filtered.left(255);
+
+            if (!m_suppressRejectFeedback && (hadInvalid || wasTruncated)) {
+                MessageBeep(MB_OK);
+                emit inputRejected(
+                    wasTruncated ? InputRejectReason::MaxLengthExceeded : InputRejectReason::InvalidCharacters,
+                    m_maxLength);
+            }
         }
 
-        if (current != toPlainText()) {
-            const QTextCursor oldCursor = textCursor();
-            const int oldPos = oldCursor.position();
-            blockSignals(true);
-            setPlainText(current);
-            applyCenteredFormat();
-            QTextCursor cursor = textCursor();
-            cursor.setPosition(qMin(oldPos, current.size()));
-            setTextCursor(cursor);
-            blockSignals(false);
-        }
-
-        adjustHeightToContents();
+        adjustHeightToContents(m_maxEditorHeight);
     });
 }
 
-void FilenameEditor::setInitialText(const QString& text, const QString& fullFileName)
+void FilenameEditor::setMaxLength(int maxLength)
 {
-    setPlainText(text);
-    applyCenteredFormat();
-    m_originalText = text;
-    adjustHeightToContents();
+    m_maxLength = qMax(0, maxLength);
+}
+
+void FilenameEditor::setMaxEditorHeight(int maxHeight)
+{
+    m_maxEditorHeight = maxHeight;
+}
+
+void FilenameEditor::setInitialText(const QString& text, const QString& fullFileName, bool isDirectory)
+{
+    {
+        QSignalBlocker blocker(this);
+        setPlainText(text);
+        applyCenteredFormat();
+        m_originalText = text;
+    }
+    adjustHeightToContents(m_maxEditorHeight);
 
     QTextCursor cursor(document());
-    QFileInfo info(fullFileName);
-    const QString base = info.completeBaseName();
-    if (!base.isEmpty() && text.startsWith(base)) {
-        cursor.setPosition(0);
-        cursor.setPosition(base.length(), QTextCursor::KeepAnchor);
-    } else {
+    if (isDirectory) {
         cursor.select(QTextCursor::Document);
+    } else {
+        QFileInfo info(fullFileName);
+        const QString base = info.completeBaseName();
+        if (!base.isEmpty() && text.startsWith(base)) {
+            cursor.setPosition(0);
+            cursor.setPosition(base.length(), QTextCursor::KeepAnchor);
+        } else {
+            cursor.select(QTextCursor::Document);
+        }
     }
     setTextCursor(cursor);
 }
@@ -128,7 +190,11 @@ int FilenameEditor::heightForText(const QString& text, const QFont& font, int wi
 void FilenameEditor::adjustHeightToContents(int maxHeight)
 {
     document()->setTextWidth(qMax(1, viewport()->width()));
-    resize(width(), heightForText(toPlainText(), font(), width(), maxHeight));
+    const int effectiveMax = (maxHeight > 0) ? maxHeight : m_maxEditorHeight;
+    const int clampedHeight = heightForText(toPlainText(), font(), width(), effectiveMax);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    resize(width(), clampedHeight);
+    ensureCursorVisible();
 }
 
 void FilenameEditor::applyCenteredFormat()
@@ -139,6 +205,42 @@ void FilenameEditor::applyCenteredFormat()
     format.setAlignment(Qt::AlignHCenter);
     cursor.mergeBlockFormat(format);
     setTextCursor(cursor);
+}
+
+void FilenameEditor::insertFromMimeData(const QMimeData* source)
+{
+    if (!source || !source->hasText()) {
+        return;
+    }
+
+    bool hadInvalid = false;
+    QString sanitized = sanitizeFilenameChars(source->text(), &hadInvalid);
+
+    QTextCursor cursor = textCursor();
+    const int currentLen = toPlainText().size();
+    const int selectedLen = qAbs(cursor.selectionEnd() - cursor.selectionStart());
+    const int remaining = qMax(0, m_maxLength - (currentLen - selectedLen));
+
+    bool wasTruncated = false;
+    if (sanitized.size() > remaining) {
+        sanitized = sanitized.left(remaining);
+        wasTruncated = true;
+    }
+
+    const bool prevSuppress = m_suppressRejectFeedback;
+    m_suppressRejectFeedback = true;
+    if (!sanitized.isEmpty() || selectedLen > 0) {
+        cursor.insertText(sanitized);
+        setTextCursor(cursor);
+    }
+    m_suppressRejectFeedback = prevSuppress;
+
+    if (hadInvalid || wasTruncated) {
+        MessageBeep(MB_OK);
+        emit inputRejected(
+            wasTruncated ? InputRejectReason::MaxLengthExceeded : InputRejectReason::InvalidCharacters,
+            m_maxLength);
+    }
 }
 
 void FilenameEditor::keyPressEvent(QKeyEvent* event)
@@ -154,6 +256,48 @@ void FilenameEditor::keyPressEvent(QKeyEvent* event)
         emit cancelRequested();
         event->accept();
         return;
+    }
+
+    const Qt::KeyboardModifiers mods = event->modifiers();
+    const bool hasShortcutModifier = (mods & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) != 0;
+    const QString keyText = event->text();
+    if (!hasShortcutModifier && !keyText.isEmpty()) {
+        // Allow standard editing control keys (Backspace, Delete, Tab, etc.)
+        const int key = event->key();
+        const bool isEditingControlKey =
+            key == Qt::Key_Backspace ||
+            key == Qt::Key_Delete ||
+            key == Qt::Key_Tab ||
+            key == Qt::Key_Backtab ||
+            key == Qt::Key_Return ||
+            key == Qt::Key_Enter ||
+            key == Qt::Key_Escape;
+        if (!isEditingControlKey) {
+            bool hasIllegal = false;
+            for (const QChar ch : keyText) {
+                if (isIllegalWindowsFilenameChar(ch)) {
+                    hasIllegal = true;
+                    break;
+                }
+            }
+            if (hasIllegal) {
+                event->accept();
+                MessageBeep(MB_OK);
+                emit inputRejected(InputRejectReason::InvalidCharacters, m_maxLength);
+                return;
+            }
+
+            const QTextCursor cursor = textCursor();
+            const int currentLen = toPlainText().size();
+            const int selectedLen = qAbs(cursor.selectionEnd() - cursor.selectionStart());
+            const int remaining = qMax(0, m_maxLength - (currentLen - selectedLen));
+            if (remaining <= 0) {
+                event->accept();
+                MessageBeep(MB_OK);
+                emit inputRejected(InputRejectReason::MaxLengthExceeded, m_maxLength);
+                return;
+            }
+        }
     }
 
     QTextEdit::keyPressEvent(event);

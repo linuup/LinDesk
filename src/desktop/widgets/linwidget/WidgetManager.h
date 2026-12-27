@@ -5,7 +5,9 @@
 #include "desktop/widgets/linwidget/WinMfVideoEngine.h"
 
 #include <QHash>
+#include <QMutex>
 #include <QObject>
+#include <memory>
 #include <QRect>
 #include <QTimer>
 #include <QFileSystemWatcher>
@@ -162,9 +164,17 @@ private:
                              bool ok,
                              const QJsonValue& value = QJsonValue(),
                              const QString& errorMessage = QString());
+    struct SystemInfoWatchEntry {
+        QString instanceId;
+        QString watchId;
+        int intervalMs = 1000;
+        qint64 lastEmitMs = 0;
+    };
+
     void stopSystemInfoWatchesForInstance(const QString& instanceId);
+    void updateSystemInfoPollSchedule();
+    void pollSystemInfoAsync();
     bool sendMessageToWidget(const QString& instanceId, const QJsonObject& message);
-    void checkRuntimeHealth();
     void scheduleSaveToConfig();
     void saveToDefaultConfig();
     void configureDevelopmentWatcher(const WidgetInstance& instance);
@@ -179,12 +189,18 @@ private:
     WId m_hostParentWindow = 0;
     WId m_desktopLayerWindow = 0;
     QSet<QString> m_runningWidgets;
-    QTimer m_runtimeHealthTimer;
     QTimer m_saveTimer;
     QHash<QString, QFileSystemWatcher*> m_developmentWatchers;
     QHash<QString, QTimer*> m_developmentReloadTimers;
-    QHash<QString, QTimer*> m_systemInfoWatchTimers;
-    SystemInfo::SystemInfoService m_systemInfoService;
+    struct SystemInfoState {
+        QMutex mutex;
+        SystemInfo::SystemInfoService service;
+    };
+
+    QHash<QString, SystemInfoWatchEntry> m_systemInfoWatches;
+    QTimer m_systemInfoPollTimer;
+    bool m_systemInfoPollInFlight = false;
+    std::shared_ptr<SystemInfoState> m_systemInfoState = std::make_shared<SystemInfoState>();
     QHash<QString, WidgetInstance> m_instances;
     bool m_stoppingAll = false;
     bool m_showWidgetBounds = false;

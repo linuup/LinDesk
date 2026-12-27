@@ -194,10 +194,34 @@ void WallpaperPowerStateManager::start() {
 void WallpaperPowerStateManager::stop() {
     m_checkTimer->stop();
     m_consecutiveHiddenCount = 0;
+    m_powerStatusDirty = true;
+    if (m_checkTimer->interval() != kSampleIntervalMs) {
+        m_checkTimer->setInterval(kSampleIntervalMs);
+    }
     if (m_isSuspended) {
         m_isSuspended = false;
         LinWidgetRuntimeBridge::instance().setWallpaperSuspended(false);
     }
+}
+
+void WallpaperPowerStateManager::onPowerStatusChanged() {
+    m_powerStatusDirty = true;
+    if (!m_checkTimer || !m_checkTimer->isActive()) {
+        return;
+    }
+    auto& bridge = LinWidgetRuntimeBridge::instance();
+    if (!bridge.isLoaded() || !bridge.hasActiveWallpaper()) {
+        return;
+    }
+    applyFramerate();
+    m_powerStatusDirty = false;
+}
+
+void WallpaperPowerStateManager::requestImmediateCheck() {
+    if (!m_checkTimer || !m_checkTimer->isActive() || !m_isSuspended) {
+        return;
+    }
+    evaluateState();
 }
 
 QString WallpaperPowerStateManager::detectSuspendReason() const
@@ -234,6 +258,26 @@ QString WallpaperPowerStateManager::detectSuspendReason() const
         }
         if (quns == QUNS_PRESENTATION_MODE) {
             return QStringLiteral("Presentation mode");
+        }
+    }
+
+    // 3.5 前台全屏独占放映、全屏播放器或全屏无边框免打扰休眠
+    if (fg && IsWindowVisible(fg) && !IsIconic(fg) && !isCloaked(fg)) {
+        HMONITOR hMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO miFg = { sizeof(miFg) };
+        RECT fgRect = { 0 };
+        if (hMon && GetMonitorInfoW(hMon, &miFg) && GetWindowRect(fg, &fgRect)) {
+            const bool coversMonitor = (fgRect.left <= miFg.rcMonitor.left &&
+                                        fgRect.top <= miFg.rcMonitor.top &&
+                                        fgRect.right >= miFg.rcMonitor.right &&
+                                        fgRect.bottom >= miFg.rcMonitor.bottom);
+            if (coversMonitor) {
+                wchar_t fgCls[128] = { 0 };
+                GetClassNameW(fg, fgCls, 127);
+                if (!isDesktopHostClass(fgCls)) {
+                    return QStringLiteral("Foreground fullscreen application: %1").arg(QString::fromWCharArray(fgCls));
+                }
+            }
         }
     }
 
@@ -288,10 +332,17 @@ void WallpaperPowerStateManager::evaluateState() {
         m_consecutiveHiddenCount = 0;
         // 下次启动壁纸时重新下发帧率
         m_currentFps = 0;
+        m_powerStatusDirty = true;
+        if (m_checkTimer->interval() != kSampleIntervalMs) {
+            m_checkTimer->setInterval(kSampleIntervalMs);
+        }
         return;
     }
 
-    applyFramerate();
+    if (m_powerStatusDirty || m_currentFps == 0) {
+        applyFramerate();
+        m_powerStatusDirty = false;
+    }
 
     const QString reason = detectSuspendReason();
     const bool hidden = !reason.isEmpty();
@@ -312,6 +363,11 @@ void WallpaperPowerStateManager::evaluateState() {
         bridge.setWallpaperSuspended(m_isSuspended);
         qInfo() << "[WallpaperPower]" << (m_isSuspended ? "suspend:" : "resume:") << m_lastReason;
         emit wallpaperSuspensionChanged(m_isSuspended, m_lastReason);
+    }
+
+    const int desiredInterval = (m_isSuspended && m_consecutiveHiddenCount >= 4) ? 1000 : kSampleIntervalMs;
+    if (m_checkTimer->interval() != desiredInterval) {
+        m_checkTimer->setInterval(desiredInterval);
     }
 }
 

@@ -135,6 +135,7 @@ const dom = {
 
   capBatteryItem: document.getElementById('capBatteryItem'),
   capBatPercent: document.getElementById('capBatPercent'),
+  capBatState: document.getElementById('capBatState'),
   capBatBar: document.getElementById('capBatBar'),
 
   // Level 1: Overview
@@ -452,9 +453,14 @@ function renderGpuDetails(g, index) {
   const gpuP = Math.round(target.usagePercent !== undefined ? target.usagePercent : (g.usagePercent || 0));
 
   const vTotalBytes = target.dedicatedVideoMemoryBytes !== undefined ? target.dedicatedVideoMemoryBytes : (g.dedicatedVideoMemoryBytes || g.memoryTotalBytes || 0);
-  const vUsedBytes = target.memoryUsedBytes !== undefined ? target.memoryUsedBytes : (vTotalBytes * (gpuP / 100.0));
+  const rawUsedBytes = target.usedVideoMemoryBytes !== undefined
+    ? target.usedVideoMemoryBytes
+    : (target.memoryUsedBytes !== undefined
+      ? target.memoryUsedBytes
+      : (g.usedVideoMemoryBytes !== undefined ? g.usedVideoMemoryBytes : g.memoryUsedBytes));
+  const vUsedBytes = (rawUsedBytes !== undefined && rawUsedBytes > 0) ? rawUsedBytes : (vTotalBytes * (gpuP / 100.0));
   const vTotalGB = vTotalBytes > 0 ? (vTotalBytes / 1073741824).toFixed(1) : '--';
-  const vUsedGB = vUsedBytes > 0 ? (vUsedBytes / 1073741824).toFixed(1) : '--';
+  const vUsedGB = vTotalBytes > 0 ? (vUsedBytes / 1073741824).toFixed(1) : '--';
   const vPct = vTotalBytes > 0 ? Math.round((vUsedBytes / vTotalBytes) * 100) : 0;
 
   const rawGpuTemp = target.temperatureC !== undefined ? target.temperatureC : (g.temperatureC !== undefined ? g.temperatureC : g.temperatureCelsius);
@@ -614,13 +620,15 @@ window.updateSystemTelemetry = function(data) {
     }
     const baseClockText = baseClockGhz > 0 ? `${baseClockGhz.toFixed(2)} GHz` : '-- GHz';
 
-    // Temperature (handles temperatureC, temperatureCelsius)
-    const rawTemp = c.temperatureC !== undefined ? c.temperatureC : c.temperatureCelsius;
-    const tempText = rawTemp !== undefined && rawTemp > 0 ? `${Math.round(rawTemp)} °C` : '-- °C';
+    // Temperature (only display when real hardware sensor is available)
+    const tempAvailable = c.temperatureAvailable !== undefined ? !!c.temperatureAvailable : (c.temperatureC > 0);
+    const rawTemp = tempAvailable ? (c.temperatureC !== undefined ? c.temperatureC : c.temperatureCelsius) : undefined;
+    const tempText = (rawTemp !== undefined && rawTemp > 0) ? `${Math.round(rawTemp)} °C` : '-- °C';
 
-    // Power
-    const rawPower = c.powerWatts;
-    const powerText = rawPower !== undefined ? `${rawPower.toFixed(1)} W` : '-- W';
+    // Power (only display when real hardware sensor is available)
+    const powerAvailable = c.powerAvailable !== undefined ? !!c.powerAvailable : (c.powerWatts > 0);
+    const rawPower = powerAvailable ? c.powerWatts : undefined;
+    const powerText = (rawPower !== undefined && rawPower > 0) ? `${rawPower.toFixed(1)} W` : '-- W';
 
     // Physical & Logical Cores
     const pCores = c.physicalCores || 0;
@@ -652,16 +660,23 @@ window.updateSystemTelemetry = function(data) {
 
     const ovUptimeText = (UPTIME_DISPLAY_MODE === 'kernel') ? kernelUptimeText : activeUptimeText;
 
-    // Overload Dynamic Alert (>85% or >85°C -> Coral Laser Glow)
-    const isCpuOverload = cpuP > 85 || (rawTemp !== undefined && rawTemp > 85);
+    // Overload Dynamic Alert
+    const alertLimit = (window.__sysMonitorOverloadThreshold || 85);
+    const isCpuOverload = cpuP >= alertLimit || (rawTemp !== undefined && rawTemp >= alertLimit);
     if (dom.cardCpu) dom.cardCpu.classList.toggle('card-overload', isCpuOverload);
     if (dom.ribbonCpu) dom.ribbonCpu.classList.toggle('ribbon-coral', isCpuOverload);
 
     // Level 1: Overview
     if (dom.ovCpuName) dom.ovCpuName.textContent = cleanCpuName(cpuName);
     if (dom.ovCpuUsage) dom.ovCpuUsage.textContent = cpuP;
-    if (dom.ovCpuTemp) dom.ovCpuTemp.textContent = tempText;
-    if (dom.ovCpuClock) dom.ovCpuClock.textContent = curClockText !== '-- GHz' ? curClockText : (baseClockText !== '-- GHz' ? baseClockText : `${lCores} 线程`);
+    if (dom.ovCpuTemp) {
+      dom.ovCpuTemp.textContent = tempAvailable ? tempText : (curClockText !== '-- GHz' ? curClockText : coresText);
+    }
+    if (dom.ovCpuClock) {
+      dom.ovCpuClock.textContent = tempAvailable
+        ? (curClockText !== '-- GHz' ? curClockText : (baseClockText !== '-- GHz' ? baseClockText : `${lCores} 线程`))
+        : coresText;
+    }
     if (dom.ovSysUptime) {
       dom.ovSysUptime.textContent = ovUptimeText;
       dom.ovSysUptime.title = "本次通电运行: " + activeUptimeText + " | 内核累计运行: " + kernelUptimeText + "，点击可切换显示基准";
@@ -679,7 +694,10 @@ window.updateSystemTelemetry = function(data) {
     // Level 2.1: CPU Detail
     if (dom.dtCpuUsage) dom.dtCpuUsage.textContent = cpuP;
     if (dom.dtCpuClock) dom.dtCpuClock.textContent = curClockText;
-    if (dom.dtCpuTemp) dom.dtCpuTemp.textContent = tempText;
+    if (dom.dtCpuTemp) {
+      dom.dtCpuTemp.textContent = tempText;
+      dom.dtCpuTemp.style.display = tempAvailable ? '' : 'none';
+    }
     if (dom.dtCpuBar) {
       dom.dtCpuBar.style.width = `${Math.min(100, Math.max(0, cpuP))}%`;
       dom.dtCpuBar.style.background = isCpuOverload ? 'var(--accent-coral)' : 'var(--accent-cyan)';
@@ -753,8 +771,16 @@ window.updateSystemTelemetry = function(data) {
     if (dom.dtCpuLiveClock) dom.dtCpuLiveClock.textContent = curClockText;
     if (dom.dtCpuBaseClock) dom.dtCpuBaseClock.textContent = baseClockText;
     if (dom.dtCpuRatio) dom.dtCpuRatio.textContent = ratioText;
-    if (dom.dtCpuTempFull) dom.dtCpuTempFull.textContent = tempText;
-    if (dom.dtCpuPower) dom.dtCpuPower.textContent = powerText;
+    if (dom.dtCpuTempFull) {
+      dom.dtCpuTempFull.textContent = tempText;
+      const row = dom.dtCpuTempFull.closest('.prop-row');
+      if (row) row.style.display = tempAvailable ? '' : 'none';
+    }
+    if (dom.dtCpuPower) {
+      dom.dtCpuPower.textContent = powerText;
+      const row = dom.dtCpuPower.closest('.prop-row');
+      if (row) row.style.display = powerAvailable ? '' : 'none';
+    }
     if (dom.dtCpuProc) dom.dtCpuProc.textContent = c.processCount !== undefined ? `${c.processCount} 个` : '--';
     if (dom.dtCpuActiveUptime) {
       dom.dtCpuActiveUptime.textContent = activeUptimeText;
@@ -779,16 +805,22 @@ window.updateSystemTelemetry = function(data) {
 
     // VRAM (dedicatedVideoMemoryBytes or memoryTotalBytes)
     const vTotalBytes = g.dedicatedVideoMemoryBytes !== undefined ? g.dedicatedVideoMemoryBytes : (g.memoryTotalBytes || 0);
-    const vUsedBytes = g.memoryUsedBytes !== undefined ? g.memoryUsedBytes : (vTotalBytes * (gpuP / 100.0));
+    const rawUsedVram = g.usedVideoMemoryBytes !== undefined
+      ? g.usedVideoMemoryBytes
+      : (g.memoryUsedBytes !== undefined
+        ? g.memoryUsedBytes
+        : (g.adapters && g.adapters.length > 0 ? g.adapters[0].usedVideoMemoryBytes : undefined));
+    const vUsedBytes = (rawUsedVram !== undefined && rawUsedVram > 0) ? rawUsedVram : (vTotalBytes * (gpuP / 100.0));
     const vTotalGB = vTotalBytes > 0 ? (vTotalBytes / 1073741824).toFixed(1) : '--';
-    const vUsedGB = vUsedBytes > 0 ? (vUsedBytes / 1073741824).toFixed(1) : '--';
+    const vUsedGB = vTotalBytes > 0 ? (vUsedBytes / 1073741824).toFixed(1) : '--';
 
     // Temperature
     const rawGpuTemp = g.temperatureC !== undefined ? g.temperatureC : g.temperatureCelsius;
     const gpuTempText = rawGpuTemp !== undefined && rawGpuTemp > 0 ? `${Math.round(rawGpuTemp)} °C` : '-- °C';
 
-    // Overload Dynamic Alert (>85% or >85°C -> Coral Laser Glow)
-    const isGpuOverload = gpuP > 85 || (rawGpuTemp !== undefined && rawGpuTemp > 85);
+    // Overload Dynamic Alert
+    const alertLimit = (window.__sysMonitorOverloadThreshold || 85);
+    const isGpuOverload = gpuP >= alertLimit || (rawGpuTemp !== undefined && rawGpuTemp >= alertLimit);
     if (dom.cardGpu) dom.cardGpu.classList.toggle('card-overload', isGpuOverload);
     if (dom.ribbonGpu) dom.ribbonGpu.classList.toggle('ribbon-coral', isGpuOverload);
 
@@ -871,12 +903,13 @@ window.updateSystemTelemetry = function(data) {
     if (dom.ovRamTotal) dom.ovRamTotal.textContent = `/ ${totalGB.toFixed(0)} GB`;
     
     // Capsule RAM
+    const ramAlertLimit = (window.__sysMonitorOverloadThreshold || 85);
     if (dom.capRamUsage) dom.capRamUsage.textContent = `${ramP}%`;
     if (dom.capRamUsed) dom.capRamUsed.textContent = `${usedGB.toFixed(1)}G`;
-    if (dom.capRamBar) setSemanticBar(dom.capRamBar, ramP, ramP > 85);
+    if (dom.capRamBar) setSemanticBar(dom.capRamBar, ramP, ramP >= ramAlertLimit);
 
     if (dom.ovRamBar) {
-      setSemanticBar(dom.ovRamBar, ramP, ramP > 85);
+      setSemanticBar(dom.ovRamBar, ramP, ramP >= ramAlertLimit);
     }
 
     // Level 2.3: RAM Detail - Modern Visualizer
@@ -1140,20 +1173,50 @@ window.updateSystemTelemetry = function(data) {
     }
 
     // Level 1: Overview
-    // 台式机无电池则彻底隐藏电源卡片，笔记本有电池则自适应展现
+    // 硬件能力感知与缓存更新
+    const prevAvailable = latestHardwareBattery.available;
+    latestHardwareBattery = {
+      available: hasBattery,
+      percent: percent,
+      charging: isCharging,
+      acLineOnline: isAcLine,
+      lifeSeconds: lifeSeconds
+    };
+
+    try {
+      localStorage.setItem('lindesk_sysmonitor_hw_battery', JSON.stringify(latestHardwareBattery));
+    } catch (_) {}
+
+    if (prevAvailable !== hasBattery) {
+      applyModuleVisibility();
+    }
+
+    try {
+      const syncBc = new BroadcastChannel('lindesk_sysmonitor_sync');
+      syncBc.postMessage({
+        type: 'hardware_capabilities',
+        battery: latestHardwareBattery
+      });
+    } catch (_) {}
+
+    // 台式机无电池则彻底隐藏，有电池且用户开启时才展示
+    const showBatteryEffective = hasBattery && !!currentSettings.showBattery;
     
     // Capsule Battery
-    if (dom.capBatteryItem) dom.capBatteryItem.style.display = hasBattery ? 'inline-flex' : 'none';
-    if (hasBattery) {
-      if (dom.capBatPercent) dom.capBatPercent.textContent = `${percent}%`;
-      if (dom.capBatBar) setSemanticBar(dom.capBatBar, percent, percent <= 20);
+    if (dom.capBatteryItem) {
+      dom.capBatteryItem.style.display = showBatteryEffective ? 'inline-flex' : 'none';
+      if (showBatteryEffective) {
+        if (dom.capBatPercent) dom.capBatPercent.textContent = `${percent}%`;
+        if (dom.capBatState) dom.capBatState.textContent = isCharging ? '⚡' : (isAcLine ? 'AC' : `${percent}%`);
+        if (dom.capBatBar) setSemanticBar(dom.capBatBar, percent, percent <= 20);
+      }
     }
 
     const cardBat = document.getElementById('cardBattery') || dom.cardBattery;
     if (cardBat) {
-      cardBat.style.display = hasBattery ? 'flex' : 'none';
+      cardBat.style.display = showBatteryEffective ? 'flex' : 'none';
     }
-    if (hasBattery) {
+    if (showBatteryEffective) {
       if (dom.ovBatStatus) dom.ovBatStatus.textContent = '电池';
       if (dom.ovBatPercent) {
         dom.ovBatPercent.textContent = percent;
@@ -1419,6 +1482,7 @@ function setPermissionBlockedState(blocked, message) {
   const statusBar = document.getElementById('telemetryStatusBar');
 
   if (blocked) {
+    clearBridgeWaitTimer();
     if (simTimer) {
       clearInterval(simTimer);
       simTimer = null;
@@ -1450,16 +1514,44 @@ function setPermissionBlockedState(blocked, message) {
   }
 }
 
+let bridgeWaitTimer = null;
+let bridgeWaitAttempts = 0;
+
+function clearBridgeWaitTimer() {
+  if (bridgeWaitTimer) {
+    clearInterval(bridgeWaitTimer);
+    bridgeWaitTimer = null;
+  }
+  bridgeWaitAttempts = 0;
+}
+
 async function startTelemetryStream() {
   if (isPermissionBlocked) return;
 
   if (!window.desktop || !window.desktop.systemInfo) {
-    if (!simTimer && location.protocol !== 'linwidget:') {
+    if (location.protocol === 'linwidget:') {
+      if (!bridgeWaitTimer) {
+        bridgeWaitAttempts = 0;
+        bridgeWaitTimer = setInterval(() => {
+          bridgeWaitAttempts += 1;
+          if (window.desktop && window.desktop.systemInfo) {
+            clearBridgeWaitTimer();
+            startTelemetryStream();
+          } else if (bridgeWaitAttempts >= 300) {
+            clearBridgeWaitTimer();
+          }
+        }, 50);
+      }
+      return;
+    }
+    if (!simTimer) {
       simTimer = setInterval(runPreviewTick, 1000);
       runPreviewTick();
     }
     return;
   }
+
+  clearBridgeWaitTimer();
 
   try {
     if (simTimer) {
@@ -1556,12 +1648,121 @@ function initPropertyCopyHandlers() {
 }
 
 
-// ================= DYNAMIC LAYOUT & CAPSULE STATE MACHINE =================
-let currentLayoutConfig = 'auto'; // 'auto' | 'standard' | 'capsule' | 'compact'
+// ================= DYNAMIC LAYOUT, SETTINGS & CAPSULE STATE MACHINE =================
+const SYSMONITOR_STORAGE_KEY = 'lindesk_sysmonitor_settings_v2';
+const DEFAULT_SETTINGS = {
+  refreshInterval: '1000',
+  viewMode: 'auto',
+  panelOpacity: 88,
+  overloadThreshold: 85,
+  uptimeMode: 'boot',
+  showCpu: true,
+  showGpu: true,
+  showRam: true,
+  showDisk: true,
+  showNetwork: true,
+  showBattery: true,
+  showDeviceNames: true,
+  showProgressBars: true,
+  showUptime: true
+};
+
+let currentSettings = Object.assign({}, DEFAULT_SETTINGS);
+let currentLayoutConfig = 'auto';
+
+let latestHardwareBattery = { available: false };
+try {
+  const cachedHw = localStorage.getItem('lindesk_sysmonitor_hw_battery');
+  if (cachedHw) {
+    const parsedHw = JSON.parse(cachedHw);
+    if (parsedHw && typeof parsedHw.available === 'boolean') {
+      latestHardwareBattery = parsedHw;
+    }
+  }
+} catch (_) {}
+
+function parseBoolSetting(val, fallback) {
+  if (typeof val === 'boolean') return val;
+  if (val === 'true' || val === '1' || val === 1) return true;
+  if (val === 'false' || val === '0' || val === 0) return false;
+  return fallback;
+}
+
+function applyPanelOpacity(opacityPct) {
+  const clamped = Math.max(0, Math.min(100, Number(opacityPct)));
+  const alpha = +(clamped / 100).toFixed(3);
+  const cardAlpha = +(Math.min(0.96, alpha * 0.94)).toFixed(3);
+  const root = document.documentElement;
+
+  document.body.classList.toggle('panel-transparent', clamped <= 8);
+
+  root.style.setProperty('--bg-panel', `rgba(246, 248, 251, ${alpha})`);
+  root.style.setProperty('--card-bg', `rgba(255, 255, 255, ${Math.max(0.32, cardAlpha)})`);
+  root.style.setProperty('--border-glass', `rgba(255, 255, 255, ${(0.85 * alpha).toFixed(3)})`);
+}
+
+function applyModuleVisibility() {
+  const hasHardwareBattery = !!latestHardwareBattery.available;
+  const visMap = {
+    cpu: !!currentSettings.showCpu,
+    gpu: !!currentSettings.showGpu,
+    ram: !!currentSettings.showRam,
+    disk: !!currentSettings.showDisk,
+    network: !!currentSettings.showNetwork,
+    battery: !!currentSettings.showBattery && hasHardwareBattery
+  };
+
+  // Ensure at least one module stays visible so panel is never empty
+  if (!visMap.cpu && !visMap.gpu && !visMap.ram && !visMap.disk && !visMap.network && !visMap.battery) {
+    visMap.cpu = true;
+  }
+
+  document.querySelectorAll('[data-module]').forEach(el => {
+    const key = el.getAttribute('data-module');
+    if (key && Object.prototype.hasOwnProperty.call(visMap, key)) {
+      el.classList.toggle('module-hidden', !visMap[key]);
+    }
+  });
+
+  // Update sub-grid row when disk or network is toggled
+  const subGridRow = document.getElementById('subGridRow');
+  if (subGridRow) {
+    const diskOn = visMap.disk;
+    const netOn = visMap.network;
+    subGridRow.classList.toggle('module-hidden', !diskOn && !netOn);
+    subGridRow.classList.toggle('single-sub-card', (diskOn && !netOn) || (!diskOn && netOn));
+  }
+
+  // Update capsule dividers so no trailing or leading divider is shown
+  const capsuleOrder = ['cpu', 'gpu', 'ram', 'network', 'battery'];
+  capsuleOrder.forEach((modKey, idx) => {
+    const divider = document.querySelector(`.cap-divider[data-divider-after="${modKey}"]`);
+    if (!divider) return;
+    const hasCurrent = visMap[modKey];
+    const hasLaterVisible = capsuleOrder.slice(idx + 1).some(k => visMap[k]);
+    divider.classList.toggle('module-hidden', !(hasCurrent && hasLaterVisible));
+  });
+}
 
 function applyLayoutMode(mode) {
+  const prevMode = currentLayoutConfig;
   currentLayoutConfig = mode || 'auto';
   reevaluateLayout();
+
+  // 当用户主动强制指定排版模式且尺寸不匹配时，联动宿主调整窗口物理尺寸
+  if (window.desktop && typeof window.desktop.resizeWidget === 'function' && prevMode !== currentLayoutConfig) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (currentLayoutConfig === 'capsule' && h > 120) {
+      window.desktop.resizeWidget({ width: 440, height: 52 });
+    } else if (currentLayoutConfig === 'wide' && (w < 420 || h > 340)) {
+      window.desktop.resizeWidget({ width: 520, height: 230 });
+    } else if (currentLayoutConfig === 'standard' && (w > 360 || h < 350)) {
+      window.desktop.resizeWidget({ width: 320, height: 420 });
+    } else if (currentLayoutConfig === 'compact' && (w > 240 || h > 300)) {
+      window.desktop.resizeWidget({ width: 190, height: 260 });
+    }
+  }
 }
 
 function reevaluateLayout() {
@@ -1570,10 +1771,11 @@ function reevaluateLayout() {
   let targetMode = currentLayoutConfig;
 
   if (currentLayoutConfig === 'auto') {
-    // If aspect ratio is wide and short (e.g., width > 360 and height <= 90), or height < 120
-    if (h <= 90 || (w >= 340 && h <= 120)) {
+    if (h <= 96 || (w >= 300 && h <= 125)) {
       targetMode = 'capsule';
-    } else if (w <= 200 || h <= 280) {
+    } else if ((w >= 430 && h <= 340) || (w >= 400 && (w / Math.max(1, h)) >= 1.45)) {
+      targetMode = 'wide';
+    } else if (w <= 220 || h <= 270) {
       targetMode = 'compact';
     } else {
       targetMode = 'standard';
@@ -1581,7 +1783,133 @@ function reevaluateLayout() {
   }
 
   document.body.classList.toggle('mode-capsule', targetMode === 'capsule');
+  document.body.classList.toggle('capsule-tight', targetMode === 'capsule' && w < 430);
+  document.body.classList.toggle('mode-wide', targetMode === 'wide');
   document.body.classList.toggle('mode-compact', targetMode === 'compact');
+}
+
+function applyWidgetSettings(rawSettings, persistToLocal = true) {
+  if (!rawSettings || typeof rawSettings !== 'object') return;
+
+  let layoutChanged = false;
+  let opacityChanged = false;
+  let moduleVisChanged = false;
+
+  if (typeof rawSettings.viewMode === 'string' && rawSettings.viewMode !== currentSettings.viewMode) {
+    currentSettings.viewMode = rawSettings.viewMode;
+    layoutChanged = true;
+  }
+  if (rawSettings.panelOpacity !== undefined) {
+    const op = parseInt(rawSettings.panelOpacity, 10);
+    if (!isNaN(op)) {
+      const clampedOp = Math.max(0, Math.min(100, op));
+      if (clampedOp !== currentSettings.panelOpacity) {
+        currentSettings.panelOpacity = clampedOp;
+        opacityChanged = true;
+      }
+    }
+  }
+  if (rawSettings.overloadThreshold !== undefined) {
+    const th = parseInt(rawSettings.overloadThreshold, 10);
+    if (!isNaN(th)) {
+      currentSettings.overloadThreshold = Math.max(50, Math.min(99, th));
+    }
+  }
+  if (typeof rawSettings.uptimeMode === 'string' && (rawSettings.uptimeMode === 'boot' || rawSettings.uptimeMode === 'kernel')) {
+    currentSettings.uptimeMode = rawSettings.uptimeMode;
+    UPTIME_DISPLAY_MODE = rawSettings.uptimeMode;
+  }
+
+  const prevCpu = currentSettings.showCpu;
+  const prevGpu = currentSettings.showGpu;
+  const prevRam = currentSettings.showRam;
+  const prevDisk = currentSettings.showDisk;
+  const prevNet = currentSettings.showNetwork;
+  const prevBat = currentSettings.showBattery;
+
+  currentSettings.showCpu = parseBoolSetting(rawSettings.showCpu, currentSettings.showCpu);
+  currentSettings.showGpu = parseBoolSetting(rawSettings.showGpu, currentSettings.showGpu);
+  currentSettings.showRam = parseBoolSetting(rawSettings.showRam, currentSettings.showRam);
+  currentSettings.showDisk = parseBoolSetting(rawSettings.showDisk, currentSettings.showDisk);
+  currentSettings.showNetwork = parseBoolSetting(rawSettings.showNetwork, currentSettings.showNetwork);
+  currentSettings.showBattery = parseBoolSetting(rawSettings.showBattery, currentSettings.showBattery);
+
+  if (prevCpu !== currentSettings.showCpu ||
+      prevGpu !== currentSettings.showGpu ||
+      prevRam !== currentSettings.showRam ||
+      prevDisk !== currentSettings.showDisk ||
+      prevNet !== currentSettings.showNetwork ||
+      prevBat !== currentSettings.showBattery) {
+    moduleVisChanged = true;
+  }
+
+  currentSettings.showDeviceNames = parseBoolSetting(rawSettings.showDeviceNames, currentSettings.showDeviceNames);
+  currentSettings.showProgressBars = parseBoolSetting(rawSettings.showProgressBars, currentSettings.showProgressBars);
+  currentSettings.showUptime = parseBoolSetting(rawSettings.showUptime, currentSettings.showUptime);
+
+  window.__sysMonitorOverloadThreshold = currentSettings.overloadThreshold;
+
+  document.body.classList.toggle('hide-device-names', !currentSettings.showDeviceNames);
+  document.body.classList.toggle('hide-progress-bars', !currentSettings.showProgressBars);
+  document.body.classList.toggle('hide-uptime', !currentSettings.showUptime);
+
+  if (opacityChanged || rawSettings.panelOpacity !== undefined) {
+    applyPanelOpacity(currentSettings.panelOpacity);
+  }
+  if (moduleVisChanged) {
+    applyModuleVisibility();
+  }
+  if (layoutChanged) {
+    applyLayoutMode(currentSettings.viewMode);
+  }
+
+  if (dom.ovSysUptime && lastTelemetryTimestamp > 0) {
+    const elapsed = Math.max(0, Math.floor((Date.now() - lastTelemetryTimestamp) / 1000));
+    const liveActiveSec = currentActiveUptimeSec + elapsed;
+    const liveKernelSec = currentKernelUptimeSec + elapsed;
+    dom.ovSysUptime.textContent = (UPTIME_DISPLAY_MODE === 'kernel')
+      ? formatUptimeTaskMgr(liveKernelSec)
+      : formatUptimeOverview(liveActiveSec);
+  }
+
+  if (rawSettings.refreshInterval !== undefined) {
+    currentSettings.refreshInterval = String(rawSettings.refreshInterval);
+    const newInt = parseInt(rawSettings.refreshInterval, 10);
+    if (!isNaN(newInt) && newInt >= 500 && newInt !== currentIntervalMs) {
+      currentIntervalMs = newInt;
+      startTelemetryStream();
+    }
+  }
+
+  if (persistToLocal) {
+    try {
+      localStorage.setItem(SYSMONITOR_STORAGE_KEY, JSON.stringify(currentSettings));
+    } catch (e) {}
+  }
+}
+
+function loadCachedSettingsFromLocal() {
+  try {
+    const raw = localStorage.getItem(SYSMONITOR_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        applyWidgetSettings(parsed, false);
+        return;
+      }
+    }
+  } catch (e) {}
+  applyWidgetSettings(DEFAULT_SETTINGS, false);
+}
+
+function syncSettingsFromHostStorage() {
+  if (window.desktop && window.desktop.storage && typeof window.desktop.storage.all === 'function') {
+    window.desktop.storage.all('widget').then(saved => {
+      if (saved && typeof saved === 'object' && Object.keys(saved).length > 0) {
+        applyWidgetSettings(saved, true);
+      }
+    }).catch(() => {});
+  }
 }
 
 // Bind resize listener for auto responsiveness
@@ -1590,21 +1918,22 @@ window.addEventListener('resize', () => {
 });
 
 window.addEventListener('DOMContentLoaded', () => {
+  loadCachedSettingsFromLocal();
   reevaluateLayout();
   initPropertyCopyHandlers();
-  document.body.classList.remove('dark-theme');
   if (dom.ovSysUptime) {
     dom.ovSysUptime.style.cursor = 'pointer';
     dom.ovSysUptime.addEventListener('click', (e) => {
       e.stopPropagation();
-      UPTIME_DISPLAY_MODE = (UPTIME_DISPLAY_MODE === 'boot') ? 'kernel' : 'boot';
-      const elapsed = Math.max(0, Math.floor((Date.now() - lastTelemetryTimestamp) / 1000));
-      const liveActiveSec = currentActiveUptimeSec + elapsed;
-      const liveKernelSec = currentKernelUptimeSec + elapsed;
-      dom.ovSysUptime.textContent = (UPTIME_DISPLAY_MODE === 'kernel') ? formatUptimeTaskMgr(liveKernelSec) : formatUptimeOverview(liveActiveSec);
+      const nextMode = (UPTIME_DISPLAY_MODE === 'boot') ? 'kernel' : 'boot';
+      applyWidgetSettings({ uptimeMode: nextMode }, true);
+      if (window.desktop && window.desktop.storage && typeof window.desktop.storage.set === 'function') {
+        window.desktop.storage.set('uptimeMode', nextMode, 'widget').catch(() => {});
+      }
     });
   }
   initCanvas();
+  syncSettingsFromHostStorage();
   startTelemetryStream();
 });
 
@@ -1619,34 +1948,69 @@ function handlePermissionEvent(perm, granted) {
   }
 }
 
+window.addEventListener("linwidget:bridge_ready", () => {
+  syncSettingsFromHostStorage();
+  if (!isPermissionBlocked && !currentWatchId) {
+    clearBridgeWaitTimer();
+    startTelemetryStream();
+  }
+});
+
 window.addEventListener("linwidget:permission_changed", (e) => {
   const d = e && e.detail;
   if (d) handlePermissionEvent(d.permission, d.granted);
 });
 
-window.addEventListener("message", (event) => {
-  const data = event && event.data;
+function handleIncomingHostMessage(event) {
+  const data = (event && event.data) ? event.data : event;
   if (!data || typeof data !== "object") return;
   if (data.type === "permission_changed") {
     handlePermissionEvent(data.permission, data.granted);
     return;
   }
-  if (data.type === "settings_changed" || data.type === "linwidget_appearance_changed_notification") {
-    const settings = data.settings;
-    if (settings && typeof settings === "object") {
-      if (typeof settings.theme === "string") {
-        document.body.classList.toggle("dark-theme", settings.theme === "dark");
-      }
-      if (typeof settings.viewMode === "string") {
-        applyLayoutMode(settings.viewMode);
-      }
-      if (settings.refreshInterval !== undefined) {
-        const newInt = parseInt(settings.refreshInterval, 10);
-        if (!isNaN(newInt) && newInt >= 500 && newInt !== currentIntervalMs) {
-          currentIntervalMs = newInt;
-          startTelemetryStream();
-        }
-      }
+  if (data.type === "settings_changed" ||
+      data.type === "settings_updated" ||
+      data.type === "linwidget_settings_changed_notification" ||
+      data.type === "linwidget_appearance_changed_notification" ||
+      data.type === "__lindesk_settings_save_success__") {
+    const incomingSettings = data.settings || (data.widget && data.widget.settingsValues);
+    if (incomingSettings && typeof incomingSettings === "object") {
+      applyWidgetSettings(incomingSettings, true);
+    } else {
+      syncSettingsFromHostStorage();
     }
+  }
+}
+
+window.addEventListener("message", handleIncomingHostMessage);
+if (window.chrome && window.chrome.webview && typeof window.chrome.webview.addEventListener === "function") {
+  try {
+    window.chrome.webview.addEventListener("message", handleIncomingHostMessage);
+  } catch (_) {}
+}
+if (window.linwidget && typeof window.linwidget.addEventListener === "function") {
+  try {
+    window.linwidget.addEventListener("message", handleIncomingHostMessage);
+  } catch (_) {}
+}
+
+try {
+  const syncChannel = new BroadcastChannel('lindesk_sysmonitor_sync');
+  syncChannel.onmessage = (event) => {
+    const data = event && event.data;
+    if (data && (data.type === 'settings_updated' || data.type === 'sync_settings') && data.settings) {
+      applyWidgetSettings(data.settings, true);
+    }
+  };
+} catch (_) {}
+
+window.addEventListener('storage', (event) => {
+  if (event.key === SYSMONITOR_STORAGE_KEY && event.newValue) {
+    try {
+      const parsed = JSON.parse(event.newValue);
+      if (parsed && typeof parsed === 'object') {
+        applyWidgetSettings(parsed, false);
+      }
+    } catch (_) {}
   }
 });

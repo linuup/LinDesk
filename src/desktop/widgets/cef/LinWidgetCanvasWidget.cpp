@@ -222,6 +222,29 @@ void LinWidgetCanvasWidget::renderCanvas(QPainter& painter, const QRegion& clipR
 
     const QRect clipBoundingRect = clipRegion.boundingRect();
 
+    auto drawClippedBuffer = [&](const WidgetRenderBuffer& buffer) {
+        if (clipBoundingRect.isNull()) {
+            painter.drawImage(buffer.geometry, buffer.imageBuffer);
+            return;
+        }
+        const QRect targetRect = buffer.geometry.intersected(clipBoundingRect);
+        if (targetRect.isEmpty()) {
+            return;
+        }
+        if (targetRect == buffer.geometry) {
+            painter.drawImage(buffer.geometry, buffer.imageBuffer);
+            return;
+        }
+        const qreal scaleX = static_cast<qreal>(buffer.imageBuffer.width()) / qMax(1, buffer.geometry.width());
+        const qreal scaleY = static_cast<qreal>(buffer.imageBuffer.height()) / qMax(1, buffer.geometry.height());
+        const QRectF srcRect(
+            (targetRect.left() - buffer.geometry.left()) * scaleX,
+            (targetRect.top() - buffer.geometry.top()) * scaleY,
+            targetRect.width() * scaleX,
+            targetRect.height() * scaleY);
+        painter.drawImage(QRectF(targetRect), buffer.imageBuffer, srcRect);
+    };
+
     // 1. 最优先绘制壁纸图层（位于最底层，系统壁纸之上、普通组件之下）
     for (auto it = m_widgetBuffers.constBegin(); it != m_widgetBuffers.constEnd(); ++it) {
         if (!it.key().startsWith(QStringLiteral("wallpaper:"))) {
@@ -232,7 +255,7 @@ void LinWidgetCanvasWidget::renderCanvas(QPainter& painter, const QRegion& clipR
             continue;
         }
         if (clipBoundingRect.isNull() || buffer.geometry.intersects(clipBoundingRect)) {
-            painter.drawImage(buffer.geometry, buffer.imageBuffer);
+            drawClippedBuffer(buffer);
         }
     }
 
@@ -247,7 +270,7 @@ void LinWidgetCanvasWidget::renderCanvas(QPainter& painter, const QRegion& clipR
         }
 
         if (clipBoundingRect.isNull() || buffer.geometry.intersects(clipBoundingRect)) {
-            painter.drawImage(buffer.geometry, buffer.imageBuffer);
+            drawClippedBuffer(buffer);
 
             if (m_showBounds) {
                 painter.save();

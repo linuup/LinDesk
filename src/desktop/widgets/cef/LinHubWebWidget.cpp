@@ -7,6 +7,11 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QKeyEvent>
+#include <QFocusEvent>
+#include <QInputMethodEvent>
+#include <QGuiApplication>
+#include <QInputMethod>
+#include <QCursor>
 #include <QShowEvent>
 #include <QResizeEvent>
 #include <QDragEnterEvent>
@@ -23,10 +28,33 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <shellapi.h>
+#include <imm.h>
+#pragma comment(lib, "imm32.lib")
 #endif
 
 namespace {
 #ifdef Q_OS_WIN
+void ensureWin32ImeContext(QWidget* widget)
+{
+    if (!widget) {
+        return;
+    }
+    QWidget* topWin = widget->window();
+    if (!topWin) {
+        return;
+    }
+    HWND hwnd = reinterpret_cast<HWND>(topWin->winId());
+    if (!hwnd || !IsWindow(hwnd)) {
+        return;
+    }
+    HIMC himc = ImmGetContext(hwnd);
+    if (!himc) {
+        ImmAssociateContextEx(hwnd, nullptr, IACE_DEFAULT);
+    } else {
+        ImmReleaseContext(hwnd, himc);
+    }
+}
+
 void configureWin32DropFilterOnWindow(QWidget* win)
 {
     if (!win) {
@@ -50,6 +78,7 @@ LinHubWebWidget::LinHubWebWidget(const QString& url, QWidget* parent)
     , m_url(url)
 {
     setAttribute(Qt::WA_OpaquePaintEvent, true);
+    setAttribute(Qt::WA_InputMethodEnabled, true);
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setAcceptDrops(true);
@@ -64,6 +93,26 @@ LinHubWebWidget::LinHubWebWidget(const QString& url, QWidget* parent)
     }
 
     m_browser = new LinCef::CefOsrBrowserInstance(QStringLiteral("lindesk.hub"), this);
+
+    connect(m_browser, &LinCef::CefOsrBrowserInstance::browserCreated, this,
+            [this](const QString&) {
+                if (m_browser && (hasFocus() || (window() && window()->isActiveWindow()))) {
+                    m_browser->setFocus(true);
+                }
+            });
+
+    connect(m_browser, &LinCef::CefOsrBrowserInstance::imeCompositionRangeChanged, this,
+            [this](const QString&, const QRect& cursorRect) {
+                m_imeCursorRect = cursorRect;
+                if (QInputMethod* im = QGuiApplication::inputMethod()) {
+                    im->update(Qt::ImCursorRectangle);
+                }
+            });
+
+    connect(m_browser, &LinCef::CefOsrBrowserInstance::cursorChanged, this,
+            [this](const QString&, Qt::CursorShape shape) {
+                setCursor(QCursor(shape));
+            });
 
     connect(m_browser, &LinCef::CefOsrBrowserInstance::frameReady, this,
             [this](const QString&, const QRect&, const QImage& image, const QVector<QRect>& dirtyRects) {
@@ -282,17 +331,33 @@ void LinHubWebWidget::paintEvent(QPaintEvent* event)
 
 void LinHubWebWidget::mousePressEvent(QMouseEvent* event)
 {
-    setFocus();
+    setFocus(Qt::MouseFocusReason);
+#ifdef Q_OS_WIN
+    ensureWin32ImeContext(this);
+#endif
+    m_imeCursorRect = QRect(event->x(), event->y(), 1, 20);
     if (m_browser) {
+        m_browser->setFocus(true);
         m_browser->sendMouseClick(event->x(), event->y(), event->button(), false, 1);
+    }
+    if (QInputMethod* im = QGuiApplication::inputMethod()) {
+        im->update(Qt::ImQueryAll);
     }
 }
 
 void LinHubWebWidget::mouseDoubleClickEvent(QMouseEvent* event)
 {
-    setFocus();
+    setFocus(Qt::MouseFocusReason);
+#ifdef Q_OS_WIN
+    ensureWin32ImeContext(this);
+#endif
+    m_imeCursorRect = QRect(event->x(), event->y(), 1, 20);
     if (m_browser) {
+        m_browser->setFocus(true);
         m_browser->sendMouseClick(event->x(), event->y(), event->button(), false, 2);
+    }
+    if (QInputMethod* im = QGuiApplication::inputMethod()) {
+        im->update(Qt::ImQueryAll);
     }
 }
 
@@ -321,16 +386,86 @@ void LinHubWebWidget::wheelEvent(QWheelEvent* event)
 
 void LinHubWebWidget::keyPressEvent(QKeyEvent* event)
 {
+#ifdef Q_OS_WIN
+    if (event && event->nativeVirtualKey() == VK_PROCESSKEY) {
+        event->accept();
+        return;
+    }
+#endif
     if (m_browser) {
         m_browser->sendKeyEvent(event);
+        event->accept();
+        return;
     }
+    QWidget::keyPressEvent(event);
 }
 
 void LinHubWebWidget::keyReleaseEvent(QKeyEvent* event)
 {
+#ifdef Q_OS_WIN
+    if (event && event->nativeVirtualKey() == VK_PROCESSKEY) {
+        event->accept();
+        return;
+    }
+#endif
     if (m_browser) {
         m_browser->sendKeyEvent(event);
+        event->accept();
+        return;
     }
+    QWidget::keyReleaseEvent(event);
+}
+
+void LinHubWebWidget::focusInEvent(QFocusEvent* event)
+{
+    QWidget::focusInEvent(event);
+#ifdef Q_OS_WIN
+    ensureWin32ImeContext(this);
+#endif
+    if (m_browser) {
+        m_browser->setFocus(true);
+    }
+    if (QInputMethod* im = QGuiApplication::inputMethod()) {
+        im->update(Qt::ImQueryAll);
+    }
+}
+
+void LinHubWebWidget::focusOutEvent(QFocusEvent* event)
+{
+    QWidget::focusOutEvent(event);
+    if (m_browser) {
+        m_browser->setFocus(false);
+    }
+}
+
+void LinHubWebWidget::inputMethodEvent(QInputMethodEvent* event)
+{
+    if (m_browser && event) {
+        m_browser->sendInputMethodEvent(event);
+        event->accept();
+        return;
+    }
+    QWidget::inputMethodEvent(event);
+}
+
+QVariant LinHubWebWidget::inputMethodQuery(Qt::InputMethodQuery query) const
+{
+    switch (query) {
+    case Qt::ImEnabled:
+        return true;
+    case Qt::ImHints:
+        return int(Qt::ImhNone);
+    case Qt::ImCursorRectangle:
+        return m_imeCursorRect.isValid() ? m_imeCursorRect : QRect(width() / 2, height() / 2, 1, 20);
+    case Qt::ImCursorPosition:
+        return 0;
+    case Qt::ImSurroundingText:
+    case Qt::ImCurrentSelection:
+        return QString();
+    default:
+        break;
+    }
+    return QWidget::inputMethodQuery(query);
 }
 
 void LinHubWebWidget::notifyDragState(bool dragging)

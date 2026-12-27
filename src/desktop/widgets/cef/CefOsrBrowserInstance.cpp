@@ -119,7 +119,7 @@ public:
         return false;
     }
 
-    // CefDisplayHandler interface (console logging)
+    // CefDisplayHandler interface (console logging & cursor)
     bool OnConsoleMessage(CefRefPtr<CefBrowser> browser,
                           cef_log_severity_t level,
                           const CefString& message,
@@ -134,6 +134,85 @@ public:
         // 完全阻止前端 console.log 跨进程转发至 Qt 线程与磁盘日志，消除高频 CPU 和 I/O 损耗。
         // 如需查看完整调试信息，使用 DevTools。
         return true;
+    }
+
+    bool OnCursorChange(CefRefPtr<CefBrowser> browser,
+                        CefCursorHandle cursor,
+                        cef_cursor_type_t type,
+                        const CefCursorInfo& custom_cursor_info) override
+    {
+        Q_UNUSED(browser);
+        Q_UNUSED(cursor);
+        Q_UNUSED(custom_cursor_info);
+        if (!m_owner) {
+            return false;
+        }
+        Qt::CursorShape shape = Qt::ArrowCursor;
+        switch (type) {
+        case CT_IBEAM:
+        case CT_VERTICALTEXT:
+            shape = Qt::IBeamCursor;
+            break;
+        case CT_HAND:
+            shape = Qt::PointingHandCursor;
+            break;
+        case CT_CROSS:
+            shape = Qt::CrossCursor;
+            break;
+        case CT_WAIT:
+            shape = Qt::WaitCursor;
+            break;
+        case CT_PROGRESS:
+            shape = Qt::BusyCursor;
+            break;
+        case CT_HELP:
+            shape = Qt::WhatsThisCursor;
+            break;
+        case CT_MOVE:
+        case CT_MIDDLEPANNING:
+            shape = Qt::SizeAllCursor;
+            break;
+        case CT_EASTWESTRESIZE:
+        case CT_EASTRESIZE:
+        case CT_WESTRESIZE:
+        case CT_COLUMNRESIZE:
+            shape = Qt::SizeHorCursor;
+            break;
+        case CT_NORTHSOUTHRESIZE:
+        case CT_NORTHRESIZE:
+        case CT_SOUTHRESIZE:
+        case CT_ROWRESIZE:
+            shape = Qt::SizeVerCursor;
+            break;
+        case CT_NORTHEASTSOUTHWESTRESIZE:
+        case CT_NORTHEASTRESIZE:
+        case CT_SOUTHWESTRESIZE:
+            shape = Qt::SizeBDiagCursor;
+            break;
+        case CT_NORTHWESTSOUTHEASTRESIZE:
+        case CT_NORTHWESTRESIZE:
+        case CT_SOUTHEASTRESIZE:
+            shape = Qt::SizeFDiagCursor;
+            break;
+        case CT_NOTALLOWED:
+        case CT_NODROP:
+            shape = Qt::ForbiddenCursor;
+            break;
+        case CT_GRAB:
+            shape = Qt::OpenHandCursor;
+            break;
+        case CT_GRABBING:
+            shape = Qt::ClosedHandCursor;
+            break;
+        case CT_NONE:
+            shape = Qt::BlankCursor;
+            break;
+        default:
+            shape = Qt::ArrowCursor;
+            break;
+        }
+        m_owner->onCursorChanged(shape);
+        return false;
     }
 
     // CefRequestHandler interfaces
@@ -748,6 +827,12 @@ void CefOsrBrowserInstance::setFocus(bool focus)
 #ifdef LINDESK_HAS_CEF
     if (m_browser && m_browser->GetHost()) {
         m_browser->GetHost()->SetFocus(focus);
+        if (!focus) {
+            m_browser->GetHost()->ImeCancelComposition();
+            if (CefRefPtr<CefFrame> frame = m_browser->GetMainFrame()) {
+                frame->ExecuteJavaScript("if(document.activeElement&&document.activeElement.blur){document.activeElement.blur();}", frame->GetURL(), 0);
+            }
+        }
     }
 #else
     Q_UNUSED(focus);
@@ -760,6 +845,12 @@ void CefOsrBrowserInstance::sendKeyEvent(QKeyEvent* event)
     if (!m_browser || !m_browser->GetHost() || !event) {
         return;
     }
+
+#ifdef _WIN32
+    if (event->nativeVirtualKey() == VK_PROCESSKEY) {
+        return;
+    }
+#endif
 
     if (event->key() == Qt::Key_F12) {
         if (event->type() == QEvent::KeyPress) {
@@ -827,21 +918,34 @@ void CefOsrBrowserInstance::sendInputMethodEvent(QInputMethodEvent* event)
     const QString preedit = event->preeditString();
 
     if (!commit.isEmpty()) {
-        m_browser->GetHost()->ImeCommitText(commit.toStdWString(), CefRange(), 0);
+        const std::wstring commitW = commit.toStdWString();
+        m_browser->GetHost()->ImeCommitText(commitW, CefRange(UINT32_MAX, UINT32_MAX), 0);
     } else if (!preedit.isEmpty()) {
         std::vector<CefCompositionUnderline> underlines;
+        CefCompositionUnderline underline;
+        underline.range.from = 0;
+        underline.range.to = static_cast<int>(preedit.length());
+        underline.color = 0xFF000000;
+        underline.background_color = 0x00000000;
+        underline.thick = 0;
+        underline.style = CEF_CUS_SOLID;
+        underlines.push_back(underline);
+
+        const std::wstring preeditW = preedit.toStdWString();
+        const CefRange selectionRange(static_cast<int>(preedit.length()), static_cast<int>(preedit.length()));
         m_browser->GetHost()->ImeSetComposition(
-            preedit.toStdWString(),
-            underlines,
-            CefRange(),
-            CefRange(static_cast<int>(preedit.length()), static_cast<int>(preedit.length()))
-        );
+            preeditW, underlines, CefRange(UINT32_MAX, UINT32_MAX), selectionRange);
     } else {
         m_browser->GetHost()->ImeCancelComposition();
     }
 #else
     Q_UNUSED(event);
 #endif
+}
+
+void CefOsrBrowserInstance::onCursorChanged(Qt::CursorShape shape)
+{
+    emit cursorChanged(m_widgetId, shape);
 }
 
 void CefOsrBrowserInstance::onRenderProcessTerminated(int status, int errorCode, const QString& errorString)
@@ -1098,6 +1202,26 @@ void CefOsrBrowserInstance::injectBridgeScript(CefRefPtr<CefFrame> frame)
         "  desktopApi.instanceId = widgetId;"
         "  desktopApi.ready = Promise.resolve();"
         "  desktopApi.systemInfo = systemInfoApi;"
+        "  desktopApi.storage = {"
+        "    get: function(key, scope) {"
+        "      return sendRequest('storage_request', { action: 'get', key: String(key || ''), scope: scope || 'widget' })"
+        "        .then(function(res) { return (res && res.value !== undefined) ? res.value : res; });"
+        "    },"
+        "    all: function(scope) {"
+        "      return sendRequest('storage_request', { action: 'all', scope: scope || 'widget' })"
+        "        .then(function(res) { return (res && res.value !== undefined) ? res.value : res; });"
+        "    },"
+        "    set: function(key, value, scope) {"
+        "      return sendRequest('storage_request', { action: 'set', key: String(key || ''), value: value, scope: scope || 'widget' })"
+        "        .then(function(res) { return (res && res.value !== undefined) ? res.value : res; });"
+        "    },"
+        "    remove: function(key, scope) {"
+        "      return sendRequest('storage_request', { action: 'remove', key: String(key || ''), scope: scope || 'widget' });"
+        "    },"
+        "    clear: function(scope) {"
+        "      return sendRequest('storage_request', { action: 'clear', scope: scope || 'widget' });"
+        "    }"
+        "  };"
         "  desktopApi.resizeWidget = function(size) {"
         "    postMessageBridge({"
         "      type: 'resize_widget',"
@@ -1154,6 +1278,7 @@ void CefOsrBrowserInstance::injectBridgeScript(CefRefPtr<CefFrame> frame)
         "  window.desktop = desktopApi;"
         "  window.LinDesk = {"
         "    version: '2.0.0',"
+        "    instanceId: widgetId,"
         "    type: isWallpaper ? 'wallpaper' : 'widget',"
         "    system: {"
         "      getMetrics: function() {"
@@ -1217,6 +1342,9 @@ void CefOsrBrowserInstance::injectBridgeScript(CefRefPtr<CefFrame> frame)
         "      close: function() {"
         "        return sendRequest('close_widget', { targetInstanceId: widgetId });"
         "      },"
+        "      createInstance: function() {"
+        "        return sendRequest('linwidget_create_instance_request', { targetInstanceId: widgetId });"
+        "      },"
         "      openSettings: function() {"
         "        desktopApi.openSettings();"
         "      },"
@@ -1235,6 +1363,9 @@ void CefOsrBrowserInstance::injectBridgeScript(CefRefPtr<CefFrame> frame)
         "      }"
         "    } : null"
         "  };"
+        "  try {"
+        "    window.dispatchEvent(new CustomEvent('linwidget:bridge_ready', { detail: { widgetId: widgetId } }));"
+        "  } catch (e) {}"
         "})();"
     ).arg(escapedWidgetId);
 

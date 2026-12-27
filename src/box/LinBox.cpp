@@ -133,7 +133,6 @@ LinBox::LinBox(QWidget* parent) : QWidget(parent) {
     m_mappedFolderStateTimer = new QTimer(this);
     m_mappedFolderStateTimer->setInterval(1200);
     connect(m_mappedFolderStateTimer, &QTimer::timeout, this, &LinBox::checkMappedFolderStateAndRefresh);
-    m_mappedFolderStateTimer->start();
 
     updateDpiMetrics();
 
@@ -388,9 +387,24 @@ quint64 LinBox::currentLayoutVisualSignature() const
     return visualSignature;
 }
 
+void LinBox::releaseOffscreenRenderCaches()
+{
+    ++m_blurGeneration;
+    m_blurCache = QPixmap();
+    for (DesktopRootItemState& state : m_itemStates) {
+        state.model.renderData.staticContentPixmap = QPixmap();
+    }
+}
+
+void LinBox::hideEvent(QHideEvent* event)
+{
+    QWidget::hideEvent(event);
+    releaseOffscreenRenderCaches();
+}
+
 void LinBox::rebuildItemRenderData(DesktopRootItemState& state, const DesktopRenderParams& params)
 {
-    state.model.renderData = buildRenderDataFromModel(state.model, params);
+    state.model.renderData = buildRenderDataFromModel(state.model, params, false);
     if (state.model.isRenaming) {
         const QString editorText = state.model.expandedPreviewText.isEmpty()
             ? state.model.displayName
@@ -1028,6 +1042,7 @@ void LinBox::setCollapsed(bool collapsed, bool animated, bool isAutoPeek) {
                     g.setHeight(curCollapsedH);
                     setGeometry(g);
                     resize(width(), curCollapsedH);
+                    releaseOffscreenRenderCaches();
                     update();
                 } else {
                     if (m_contentArea) {
@@ -1124,6 +1139,7 @@ void LinBox::setCollapsed(bool collapsed, bool animated, bool isAutoPeek) {
             g.setHeight(collapsedHeight);
             setGeometry(g);
             resize(width(), collapsedHeight);
+            releaseOffscreenRenderCaches();
             update();
         } else {
             if (m_contentArea) {

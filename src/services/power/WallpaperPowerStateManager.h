@@ -25,6 +25,8 @@ public:
 
     void start();
     void stop();
+    void onPowerStatusChanged();
+    void requestImmediateCheck();
 
     bool isSuspended() const { return m_isSuspended; }
     int currentFramerate() const { return m_currentFps; }
@@ -49,6 +51,7 @@ private:
 
     QTimer* m_checkTimer = nullptr;
     bool m_isSuspended = false;
+    bool m_powerStatusDirty = true;
     int m_currentFps = 0;
     int m_consecutiveHiddenCount = 0;
     QString m_lastReason;

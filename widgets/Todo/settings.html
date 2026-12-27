@@ -3,197 +3,1627 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Todo Settings</title>
+  <title>待办管理与统计</title>
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #f3f3f3;
       --card-bg: #ffffff;
-      --border: #e2e8f0;
-      --text-main: #0f172a;
-      --text-muted: #64748b;
-      --accent: #0284c7;
+      --subtle-bg: #f9f9f9;
+      --border: #e5e5e5;
+      --divider: #ebebeb;
+      --text-main: #1b1b1b;
+      --text-sub: #5c5c5c;
+      --text-muted: #8a8a8a;
+      --accent: #0067c0;
+      --accent-soft: #eff6fc;
+      --danger: #d13438;
+      --danger-soft: #fde7e9;
+      --success: #107c10;
+      --success-soft: #dff6dd;
+      --pin-color: #d97706;
+      --pin-soft: #fef3c7;
     }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      padding: 20px;
+      font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
       background: var(--bg);
       color: var(--text-main);
       margin: 0;
+      padding: 18px 20px 26px;
       font-size: 13px;
       -webkit-font-smoothing: antialiased;
     }
-    .settings-group {
-      margin-bottom: 16px;
-      background: var(--card-bg);
-      padding: 16px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 1px 3px rgba(0,0,0,0.03);
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
     }
-    .settings-group h3 {
-      margin-top: 0;
+
+    /* 顶部导航栏 */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .page-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin: 0;
+    }
+
+    .nav-tabs {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.05);
+      padding: 3px;
+      border-radius: 7px;
+      gap: 2px;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 14px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-main);
+    }
+
+    .nav-tab.active {
+      background: #ffffff;
+      color: var(--text-main);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .view-panel.hidden {
+      display: none;
+    }
+
+    /* 卡片 */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      margin: 0 0 12px;
       font-size: 14px;
       font-weight: 600;
       color: var(--text-main);
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
+    }
+
+    /* 搜索与筛选栏 */
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .search-box {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      background: var(--subtle-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 10px;
+      gap: 8px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .search-box:focus-within {
+      background: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .search-icon {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 13px;
+      color: var(--text-main);
+      padding: 8px 0;
+      font-family: inherit;
+    }
+
+    .search-clear {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-clear.visible {
+      display: flex;
+    }
+
+    .search-clear:hover {
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--text-main);
+    }
+
+    .time-select {
+      border: 1px solid var(--border);
+      background: var(--subtle-bg);
+      color: var(--text-main);
+      border-radius: 6px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .time-select:focus {
+      border-color: var(--accent);
+      background: #ffffff;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .status-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-sub);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 14px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      background: var(--subtle-bg);
+      color: var(--text-main);
+    }
+
+    .pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .result-count {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 记录列表 */
+    .record-list {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 390px;
+      overflow-y: auto;
+    }
+
+    .record-list::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .record-list::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.14);
+      border-radius: 4px;
+    }
+
+    .record-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--subtle-bg);
+      border: 1px solid var(--border);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .record-item:hover {
+      background: #ffffff;
+      border-color: #d4d4d4;
+    }
+
+    .record-checkbox {
+      width: 17px;
+      height: 17px;
+      min-width: 17px;
+      margin-top: 2px;
+      border-radius: 4px;
+      border: 1.5px solid #a3a3a3;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .record-checkbox:hover {
+      border-color: var(--accent);
+    }
+
+    .record-item.completed .record-checkbox {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .record-checkbox svg {
+      display: none;
+      stroke: #ffffff;
+    }
+
+    .record-item.completed .record-checkbox svg {
+      display: block;
+    }
+
+    .record-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .record-text {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-main);
+      word-break: break-word;
+      cursor: text;
+    }
+
+    .record-item.completed .record-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .record-text mark {
+      background: #fef08a;
+      color: #1b1b1b;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+
+    .record-edit-input {
+      width: 100%;
+      font-size: 13px;
+      padding: 3px 6px;
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      outline: none;
+      background: #ffffff;
+      color: var(--text-main);
+      font-family: inherit;
+    }
+
+    .record-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-tag {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .status-tag.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .status-tag.done {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .status-tag.archived {
+      background: #eeeeee;
+      color: var(--text-sub);
+    }
+
+    .status-tag.pinned {
+      background: var(--pin-soft);
+      color: var(--pin-color);
+    }
+
+    .record-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .record-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-family: inherit;
+    }
+
+    .record-btn:hover {
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--text-main);
+    }
+
+    .record-btn.restore:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .record-btn.del {
+      width: 24px;
+      padding: 0;
+      color: var(--text-muted);
+    }
+
+    .record-btn.del:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .empty-records {
+      text-align: center;
+      padding: 36px 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* 数据统计视图 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
       margin-bottom: 14px;
     }
-    label {
+
+    @media (max-width: 560px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 近 7 天柱状图 */
+    .chart-wrap {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      height: 150px;
+      padding: 20px 8px 6px;
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .chart-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .chart-count {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      font-variant-numeric: tabular-nums;
+      min-height: 14px;
+    }
+
+    .chart-bar-track {
+      width: 100%;
+      max-width: 34px;
+      flex: 1;
+      background: var(--subtle-bg);
+      border-radius: 5px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+
+    .chart-bar-fill {
+      width: 100%;
+      background: var(--accent);
+      border-radius: 5px 5px 0 0;
+      min-height: 0;
+      transition: height 0.25s ease;
+    }
+
+    .chart-bar-fill.today {
+      background: #005299;
+    }
+
+    .chart-day {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-day.today {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* 分布条 */
+    .dist-bar {
+      height: 8px;
+      border-radius: 4px;
+      background: #eeeeee;
+      overflow: hidden;
+      display: flex;
+      margin: 12px 0 10px;
+    }
+
+    .dist-seg-active {
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    .dist-seg-done {
+      background: #10b981;
+      transition: width 0.25s ease;
+    }
+
+    .dist-seg-archived {
+      background: #94a3b8;
+      transition: width 0.25s ease;
+    }
+
+    .dist-legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-sub);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* 外观与备份视图 */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .setting-row:first-of-type {
+      padding-top: 2px;
+    }
+
+    .setting-row:last-of-type {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .row-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .row-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-main);
+    }
+
+    .row-sub {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .field-label {
       display: block;
       margin-bottom: 6px;
       font-size: 12px;
       font-weight: 500;
-      color: var(--text-muted);
+      color: var(--text-sub);
     }
-    input[type="text"] {
+
+    .text-input {
       width: 100%;
-      box-sizing: border-box;
       padding: 8px 12px;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 13px;
       outline: none;
-      background: #fff;
+      background: #ffffff;
       color: var(--text-main);
-      transition: border-color 0.15s;
+      font-family: inherit;
+      transition: border-color 0.15s ease;
     }
-    input[type="text"]:focus {
+
+    .text-input:focus {
       border-color: var(--accent);
     }
+
     .color-options {
       display: flex;
       gap: 10px;
+      flex-wrap: wrap;
     }
+
     .color-swatch {
       width: 28px;
       height: 28px;
       border-radius: 50%;
       cursor: pointer;
       border: 2px solid transparent;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-      transition: transform 0.15s, border-color 0.15s;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
+
     .color-swatch:hover {
       transform: scale(1.1);
     }
+
     .color-swatch.selected {
-      border-color: #0f172a;
+      border-color: #1b1b1b;
       transform: scale(1.08);
-      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.2);
+      box-shadow: 0 0 0 2px rgba(27, 27, 27, 0.18);
     }
-    button.action-btn {
-      padding: 8px 16px;
-      background: #e11d48;
-      color: white;
-      border: none;
-      border-radius: 6px;
+
+    /* 开关控件 */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
       cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ffffff;
+      border: 1px solid #8a8a8a;
+      transition: 0.2s;
+      border-radius: 20px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 12px;
+      width: 12px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #5c5c5c;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .switch input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: #ffffff;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 6px 14px;
+      border-radius: 6px;
       font-size: 12px;
-      font-weight: 600;
-      transition: background 0.15s;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-main);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }
-    button.action-btn:hover {
-      background: #be123c;
+
+    .btn:hover {
+      background: var(--subtle-bg);
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #090d16;
-        --card-bg: #131927;
-        --border: #1e293b;
-        --text-main: #f8fafc;
-        --text-muted: #94a3b8;
-      }
-      input[type="text"] { background: #0f1422; border-color: #1e293b; color: #f8fafc; }
-      .color-swatch.selected { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.3); }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn.primary:hover {
+      opacity: 0.92;
+    }
+
+    .status-banner {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      display: none;
+    }
+
+    .status-banner.info {
+      display: block;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .status-banner.success {
+      display: block;
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .status-banner.error {
+      display: block;
+      background: var(--danger-soft);
+      color: var(--danger);
     }
   </style>
 </head>
 <body>
-  <div class="settings-group">
-    <h3>基本设置 (Basic Settings)</h3>
-    <label for="titleInput">组件标题 (Widget Title)</label>
-    <input id="titleInput" type="text" placeholder="例如: Tasks, 工作, 购物清单...">
-  </div>
-
-  <div class="settings-group">
-    <h3>主题强调色 (Accent Color)</h3>
-    <div class="color-options" id="colorOptions">
-      <div class="color-swatch" data-color="#8b5cf6" style="background: #8b5cf6;" title="Purple"></div>
-      <div class="color-swatch" data-color="#3b82f6" style="background: #3b82f6;" title="Blue"></div>
-      <div class="color-swatch" data-color="#10b981" style="background: #10b981;" title="Green"></div>
-      <div class="color-swatch" data-color="#f59e0b" style="background: #f59e0b;" title="Orange"></div>
-      <div class="color-swatch" data-color="#ef4444" style="background: #ef4444;" title="Red"></div>
-      <div class="color-swatch" data-color="#ec4899" style="background: #ec4899;" title="Pink"></div>
+  <div class="container">
+    <div class="top-bar">
+      <h2 class="page-title">待办中心</h2>
+      <div class="nav-tabs">
+        <button type="button" class="nav-tab active" data-tab="records">记录查询</button>
+        <button type="button" class="nav-tab" data-tab="stats">数据统计</button>
+        <button type="button" class="nav-tab" data-tab="appearance">外观与备份</button>
+      </div>
     </div>
-  </div>
 
-  <div class="settings-group">
-    <h3>数据管理 (Data Management)</h3>
-    <button id="clearCompletedBtn" class="action-btn">清除已完成任务 (Clear Completed)</button>
+    <!-- 视图一：记录查询 -->
+    <section id="recordsView" class="view-panel">
+      <div class="card">
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="searchInput" class="search-input" type="text" placeholder="输入关键词搜索全部待办与历史归档..." autocomplete="off">
+            <button id="searchClearBtn" class="search-clear" type="button" title="清除搜索词">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+          <select id="timeFilter" class="time-select" title="按时间范围筛选">
+            <option value="all">全部时间</option>
+            <option value="today">今天</option>
+            <option value="week">近 7 天</option>
+            <option value="month">近 30 天</option>
+          </select>
+        </div>
+
+        <div class="filter-row">
+          <div class="status-pills">
+            <button type="button" class="pill-btn active" data-status="all">全部</button>
+            <button type="button" class="pill-btn" data-status="active">待办</button>
+            <button type="button" class="pill-btn" data-status="completed">已完成</button>
+            <button type="button" class="pill-btn" data-status="archived">已归档</button>
+          </div>
+          <span id="resultCount" class="result-count">共 0 条记录</span>
+        </div>
+
+        <ul id="recordList" class="record-list"></ul>
+        <div id="emptyRecords" class="empty-records" style="display: none;">暂无匹配的待办记录</div>
+      </div>
+    </section>
+
+    <!-- 视图二：数据统计 -->
+    <section id="statsView" class="view-panel hidden">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">当前待办</div>
+          <div id="statActive" class="stat-value">0</div>
+          <div id="statPinned" class="stat-sub">其中 0 项置顶</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">今日完成</div>
+          <div id="statTodayDone" class="stat-value">0</div>
+          <div id="statTodayCreated" class="stat-sub">今日新增 0 项</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">本周完成</div>
+          <div id="statWeekDone" class="stat-value">0</div>
+          <div class="stat-sub">近 7 日累计</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">历史完成率</div>
+          <div id="statRate" class="stat-value">0%</div>
+          <div id="statTotalDone" class="stat-sub">累计完成 0 项</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">近 7 天完成趋势</h3>
+        <div id="trendChart" class="chart-wrap"></div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">任务状态分布</h3>
+        <div class="dist-bar">
+          <div id="distActive" class="dist-seg-active" style="width: 0%;"></div>
+          <div id="distDone" class="dist-seg-done" style="width: 0%;"></div>
+          <div id="distArchived" class="dist-seg-archived" style="width: 0%;"></div>
+        </div>
+        <div class="dist-legend">
+          <span class="legend-item"><span class="legend-dot" style="background: var(--accent);"></span><span id="legendActive">待办 0</span></span>
+          <span class="legend-item"><span class="legend-dot" style="background: #10b981;"></span><span id="legendDone">桌面已完成 0</span></span>
+          <span class="legend-item"><span class="legend-dot" style="background: #94a3b8;"></span><span id="legendArchived">历史已归档 0</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图三：外观与备份 -->
+    <section id="appearanceView" class="view-panel hidden">
+      <div class="card">
+        <h3 class="card-title">外观设置</h3>
+        <div style="margin-bottom: 14px;">
+          <label class="field-label" for="titleInput">组件标题</label>
+          <input id="titleInput" class="text-input" type="text" placeholder="例如: 今日待办、工作清单、学习计划">
+        </div>
+        <div>
+          <label class="field-label">主题强调色</label>
+          <div class="color-options" id="colorOptions">
+            <div class="color-swatch" data-color="#0284c7" style="background: #0284c7;" title="极光蓝"></div>
+            <div class="color-swatch" data-color="#0067c0" style="background: #0067c0;" title="经典蓝"></div>
+            <div class="color-swatch" data-color="#3b82f6" style="background: #3b82f6;" title="明净蓝"></div>
+            <div class="color-swatch" data-color="#8b5cf6" style="background: #8b5cf6;" title="优雅紫"></div>
+            <div class="color-swatch" data-color="#10b981" style="background: #10b981;" title="翡翠绿"></div>
+            <div class="color-swatch" data-color="#f59e0b" style="background: #f59e0b;" title="暖阳橙"></div>
+            <div class="color-swatch" data-color="#ec4899" style="background: #ec4899;" title="珊瑚粉"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">归档与数据备份</h3>
+        <div class="setting-row">
+          <div class="row-info">
+            <div class="row-title">跨天自动归档已完成任务</div>
+            <div class="row-sub">未完成任务次日继续留在桌面，昨天及更早之前已完成的任务次日自动归档入库</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="autoArchiveToggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="row-info">
+            <div class="row-title">本地 JSON 数据备份</div>
+            <div class="row-sub">导出全部待办与归档历史为 JSON 文件，或从备份文件恢复</div>
+          </div>
+          <div class="btn-group">
+            <button type="button" id="exportJsonBtn" class="btn primary">导出备份</button>
+            <button type="button" id="importJsonBtn" class="btn">导入恢复</button>
+            <input type="file" id="importFileInput" accept=".json,application/json" style="display: none;">
+          </div>
+        </div>
+        <div id="backupBanner" class="status-banner"></div>
+      </div>
+    </section>
   </div>
 
   <script>
-    const titleInput = document.getElementById("titleInput");
-    const colorSwatches = document.querySelectorAll(".color-swatch");
-    const clearCompletedBtn = document.getElementById("clearCompletedBtn");
+    (function () {
+      'use strict';
 
-    // Load Settings
-    titleInput.value = localStorage.getItem("lindesk_todo_title") || "Tasks";
-    const currentAccent = localStorage.getItem("lindesk_todo_accent") || "#8b5cf6";
-    
-    // Apply accent to settings page dynamically
-    function applyAccent(color) {
-      document.body.style.setProperty('--accent', color);
-      let styleTag = document.getElementById('dynamicAccent');
-      if (!styleTag) {
-        styleTag = document.createElement('style');
-        styleTag.id = 'dynamicAccent';
-        document.head.appendChild(styleTag);
-      }
-      styleTag.textContent = `input[type="text"]:focus { border-color: ${color} !important; }`;
-    }
-    applyAccent(currentAccent);
+      const DEFAULT_WIDGET_ID = 'lindesk.todo';
+      const STATE_KEY = 'lindesk_todo_state_v2';
+      const LEGACY_TASKS_KEY = 'lindesk_todo_tasks';
+      const LEGACY_TITLE_KEY = 'lindesk_todo_title';
+      const LEGACY_ACCENT_KEY = 'lindesk_todo_accent';
+      const LEGACY_AUTO_ARCHIVE_KEY = 'lindesk_todo_auto_archive';
 
-    // Init Swatches
-    colorSwatches.forEach(swatch => {
-      if (swatch.dataset.color === currentAccent) {
-        swatch.classList.add('selected');
+      let targetWidgetId = DEFAULT_WIDGET_ID;
+      let syncChannel = null;
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          syncChannel = new BroadcastChannel('lindesk_todo_sync');
+        }
+      } catch (_) { }
+
+      const navTabs = document.querySelectorAll('.nav-tab');
+      const recordsView = document.getElementById('recordsView');
+      const statsView = document.getElementById('statsView');
+      const appearanceView = document.getElementById('appearanceView');
+
+      const searchInput = document.getElementById('searchInput');
+      const searchClearBtn = document.getElementById('searchClearBtn');
+      const timeFilter = document.getElementById('timeFilter');
+      const pillBtns = document.querySelectorAll('.pill-btn');
+      const resultCount = document.getElementById('resultCount');
+      const recordList = document.getElementById('recordList');
+      const emptyRecords = document.getElementById('emptyRecords');
+
+      const titleInput = document.getElementById('titleInput');
+      const colorSwatches = document.querySelectorAll('.color-swatch');
+      const autoArchiveToggle = document.getElementById('autoArchiveToggle');
+      const exportJsonBtn = document.getElementById('exportJsonBtn');
+      const importJsonBtn = document.getElementById('importJsonBtn');
+      const importFileInput = document.getElementById('importFileInput');
+      const backupBanner = document.getElementById('backupBanner');
+
+      let state = {
+        tasks: [],
+        title: '今日待办',
+        accent: '#0284c7',
+        autoArchive: true,
+        updatedAt: 0
+      };
+
+      let statusFilter = 'all';
+      let rangeFilter = 'all';
+      let keyword = '';
+
+      function normalizeTasks(list) {
+        if (!Array.isArray(list)) return [];
+        return list.map((item, idx) => ({
+          id: item.id || ('task_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
+          text: typeof item.text === 'string' ? item.text : '',
+          pinned: Boolean(item.pinned),
+          completed: Boolean(item.completed),
+          archived: Boolean(item.archived),
+          order: typeof item.order === 'number' ? item.order : idx * 10,
+          createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+          completedAt: typeof item.completedAt === 'number' ? item.completedAt : null,
+          archivedAt: typeof item.archivedAt === 'number' ? item.archivedAt : null
+        })).filter(item => item.text.trim().length > 0);
       }
-      swatch.addEventListener('click', () => {
-        colorSwatches.forEach(s => s.classList.remove('selected'));
-        swatch.classList.add('selected');
-        localStorage.setItem("lindesk_todo_accent", swatch.dataset.color);
-        applyAccent(swatch.dataset.color);
+
+      function readLocalState() {
+        try {
+          const raw = localStorage.getItem(STATE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              return {
+                tasks: normalizeTasks(parsed.tasks),
+                title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title : '今日待办',
+                accent: typeof parsed.accent === 'string' && parsed.accent ? parsed.accent : '#0284c7',
+                autoArchive: parsed.autoArchive !== false,
+                updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0
+              };
+            }
+          }
+        } catch (_) { }
+
+        let fallbackTasks = [];
+        try {
+          const raw = localStorage.getItem(LEGACY_TASKS_KEY);
+          if (raw) fallbackTasks = normalizeTasks(JSON.parse(raw));
+        } catch (_) { }
+
+        return {
+          tasks: fallbackTasks,
+          title: localStorage.getItem(LEGACY_TITLE_KEY) || '今日待办',
+          accent: localStorage.getItem(LEGACY_ACCENT_KEY) || '#0284c7',
+          autoArchive: localStorage.getItem(LEGACY_AUTO_ARCHIVE_KEY) !== 'false',
+          updatedAt: fallbackTasks.length > 0 ? 1 : 0
+        };
+      }
+
+      function writeLocalState() {
+        try {
+          localStorage.setItem(STATE_KEY, JSON.stringify(state));
+          localStorage.setItem(LEGACY_TASKS_KEY, JSON.stringify(state.tasks));
+          localStorage.setItem(LEGACY_TITLE_KEY, state.title);
+          localStorage.setItem(LEGACY_ACCENT_KEY, state.accent);
+          localStorage.setItem(LEGACY_AUTO_ARCHIVE_KEY, state.autoArchive ? 'true' : 'false');
+        } catch (_) { }
+      }
+
+      function syncAppearanceControls() {
+        titleInput.value = state.title || '今日待办';
+        const accent = state.accent || '#0284c7';
+        document.documentElement.style.setProperty('--accent', accent);
+        colorSwatches.forEach(s => {
+          s.classList.toggle('selected', s.dataset.color === accent);
+        });
+        autoArchiveToggle.checked = state.autoArchive !== false;
+      }
+
+      function applyIncomingSettings(incoming) {
+        if (!incoming || typeof incoming !== 'object') return;
+        const hasTodoData = Array.isArray(incoming.tasks)
+          || typeof incoming.title === 'string'
+          || typeof incoming.accent === 'string'
+          || typeof incoming.autoArchive === 'boolean';
+        if (!hasTodoData) return;
+
+        const incomingTs = typeof incoming.updatedAt === 'number' ? incoming.updatedAt : 0;
+        if (incomingTs > 0 && incomingTs < state.updatedAt) {
+          return;
+        }
+
+        if (Array.isArray(incoming.tasks)) {
+          state.tasks = normalizeTasks(incoming.tasks);
+        }
+        if (typeof incoming.title === 'string' && incoming.title.trim()) {
+          state.title = incoming.title.trim();
+        }
+        if (typeof incoming.accent === 'string' && incoming.accent) {
+          state.accent = incoming.accent;
+        }
+        if (typeof incoming.autoArchive === 'boolean') {
+          state.autoArchive = incoming.autoArchive;
+        }
+        if (incomingTs > state.updatedAt) {
+          state.updatedAt = incomingTs;
+        }
+
+        writeLocalState();
+        syncAppearanceControls();
+        renderAll();
+      }
+
+      function saveAndSyncState() {
+        state.updatedAt = Date.now();
+        writeLocalState();
+
+        const payload = {
+          tasks: state.tasks,
+          title: state.title,
+          accent: state.accent,
+          autoArchive: state.autoArchive,
+          updatedAt: state.updatedAt
+        };
+
+        // 1. 通过 Hub iframe postMessage 保存并广播至桌面组件
+        try {
+          if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
+            window.parent.postMessage({
+              type: '__lindesk_save_widget_settings__',
+              widgetId: targetWidgetId,
+              settings: payload,
+              silent: true
+            }, '*');
+          }
+        } catch (_) { }
+
+        // 2. 若运行在独立宿主窗口，直接通知 C++ 底座落盘并广播
+        try {
+          if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') {
+            window.chrome.webview.postMessage({
+              type: 'widget_manager_request',
+              action: 'save_widget_settings',
+              widgetId: targetWidgetId,
+              settings: payload
+            });
+          }
+        } catch (_) { }
+
+        // 3. 同源 BroadcastChannel 实时广播
+        try {
+          if (syncChannel) {
+            syncChannel.postMessage({
+              type: 'todo_state_updated',
+              settings: payload
+            });
+          }
+        } catch (_) { }
+      }
+
+      function requestLatestFromParent() {
+        try {
+          if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
+            window.parent.postMessage({
+              type: '__lindesk_get_widget_settings__',
+              widgetId: targetWidgetId
+            }, '*');
+          }
+        } catch (_) { }
+
+        try {
+          if (window.desktop && window.desktop.storage && typeof window.desktop.storage.all === 'function') {
+            window.desktop.storage.all('widget').then(res => {
+              if (res && typeof res === 'object') {
+                applyIncomingSettings(res);
+              }
+            }).catch(() => { });
+          }
+        } catch (_) { }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function highlightText(text, query) {
+        const escaped = escapeHtml(text);
+        if (!query) return escaped;
+        const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`(${safeQuery})`, 'gi');
+        return escaped.replace(re, '<mark>$1</mark>');
+      }
+
+      function formatTime(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        if (isNaN(d.getTime())) return '';
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `${y}-${m}-${day} ${hh}:${mm}`;
+      }
+
+      function getStartOfDay(offsetDays) {
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate() - offsetDays).getTime();
+      }
+
+      function matchTimeRange(task, range) {
+        if (range === 'all') return true;
+        const refTime = task.completedAt || task.createdAt || 0;
+        if (range === 'today') return refTime >= getStartOfDay(0);
+        if (range === 'week') return refTime >= getStartOfDay(6);
+        if (range === 'month') return refTime >= getStartOfDay(29);
+        return true;
+      }
+
+      function renderRecords() {
+        const q = keyword.trim().toLowerCase();
+        const filtered = state.tasks
+          .filter(task => {
+            if (statusFilter === 'active' && (task.completed || task.archived)) return false;
+            if (statusFilter === 'completed' && (!task.completed || task.archived)) return false;
+            if (statusFilter === 'archived' && !task.archived) return false;
+            if (!matchTimeRange(task, rangeFilter)) return false;
+            if (q && !task.text.toLowerCase().includes(q)) return false;
+            return true;
+          })
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        const hasFilter = q || statusFilter !== 'all' || rangeFilter !== 'all';
+        resultCount.textContent = hasFilter
+          ? `匹配 ${filtered.length} / 共 ${state.tasks.length} 条`
+          : `共 ${state.tasks.length} 条记录`;
+
+        recordList.innerHTML = '';
+
+        if (filtered.length === 0) {
+          emptyRecords.style.display = 'block';
+          emptyRecords.textContent = q ? `未找到包含 "${keyword.trim()}" 的待办记录` : '当前筛选条件下暂无记录';
+          return;
+        }
+
+        emptyRecords.style.display = 'none';
+
+        filtered.forEach(task => {
+          const li = document.createElement('li');
+          li.className = `record-item ${task.completed ? 'completed' : ''}`;
+
+          const cb = document.createElement('div');
+          cb.className = 'record-checkbox';
+          cb.title = task.completed ? '标记为待办' : '标记为已完成';
+          cb.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+          cb.addEventListener('click', () => {
+            task.completed = !task.completed;
+            task.completedAt = task.completed ? Date.now() : null;
+            if (!task.completed) {
+              task.archived = false;
+              task.archivedAt = null;
+            }
+            saveAndSyncState();
+            renderAll();
+          });
+
+          const body = document.createElement('div');
+          body.className = 'record-body';
+
+          const textDiv = document.createElement('div');
+          textDiv.className = 'record-text';
+          textDiv.title = '双击可修改文本';
+          textDiv.innerHTML = highlightText(task.text, keyword.trim());
+          textDiv.addEventListener('dblclick', () => {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'record-edit-input';
+            input.value = task.text;
+            let done = false;
+            const finish = (save) => {
+              if (done) return;
+              done = true;
+              if (save) {
+                const v = input.value.trim();
+                if (v) task.text = v;
+                saveAndSyncState();
+              }
+              renderAll();
+            };
+            input.addEventListener('blur', () => finish(true));
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+              else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+            });
+            textDiv.replaceWith(input);
+            input.focus();
+            input.select();
+          });
+
+          const meta = document.createElement('div');
+          meta.className = 'record-meta';
+
+          const tag = document.createElement('span');
+          if (task.archived) {
+            tag.className = 'status-tag archived';
+            tag.textContent = '已归档';
+          } else if (task.completed) {
+            tag.className = 'status-tag done';
+            tag.textContent = '已完成';
+          } else {
+            tag.className = 'status-tag active';
+            tag.textContent = '待办';
+          }
+          meta.appendChild(tag);
+
+          if (task.pinned && !task.completed && !task.archived) {
+            const pinTag = document.createElement('span');
+            pinTag.className = 'status-tag pinned';
+            pinTag.textContent = '置顶';
+            meta.appendChild(pinTag);
+          }
+
+          if (task.createdAt) {
+            const cTime = document.createElement('span');
+            cTime.textContent = `创建 ${formatTime(task.createdAt)}`;
+            meta.appendChild(cTime);
+          }
+
+          if (task.completed && task.completedAt) {
+            const dTime = document.createElement('span');
+            dTime.textContent = `完成 ${formatTime(task.completedAt)}`;
+            meta.appendChild(dTime);
+          }
+
+          body.appendChild(textDiv);
+          body.appendChild(meta);
+
+          const actions = document.createElement('div');
+          actions.className = 'record-actions';
+
+          if (task.archived) {
+            const restoreBtn = document.createElement('button');
+            restoreBtn.className = 'record-btn restore';
+            restoreBtn.type = 'button';
+            restoreBtn.textContent = '恢复';
+            restoreBtn.title = '恢复至桌面显示';
+            restoreBtn.addEventListener('click', () => {
+              task.archived = false;
+              task.archivedAt = null;
+              task.completed = false;
+              task.completedAt = null;
+              saveAndSyncState();
+              renderAll();
+            });
+            actions.appendChild(restoreBtn);
+          }
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'record-btn del';
+          delBtn.type = 'button';
+          delBtn.title = '彻底删除';
+          delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+          delBtn.addEventListener('click', () => {
+            state.tasks = state.tasks.filter(t => t.id !== task.id);
+            saveAndSyncState();
+            renderAll();
+          });
+          actions.appendChild(delBtn);
+
+          li.appendChild(cb);
+          li.appendChild(body);
+          li.appendChild(actions);
+          recordList.appendChild(li);
+        });
+      }
+
+      function renderStats() {
+        const todayStart = getStartOfDay(0);
+        const weekStart = getStartOfDay(6);
+
+        const activeTasks = state.tasks.filter(t => !t.completed && !t.archived);
+        const pinnedCount = activeTasks.filter(t => t.pinned).length;
+        const desktopDone = state.tasks.filter(t => t.completed && !t.archived);
+        const archivedTasks = state.tasks.filter(t => t.archived);
+        const allDone = state.tasks.filter(t => t.completed || t.archived);
+
+        const todayDone = allDone.filter(t => (t.completedAt || t.archivedAt || 0) >= todayStart).length;
+        const todayCreated = state.tasks.filter(t => (t.createdAt || 0) >= todayStart).length;
+        const weekDone = allDone.filter(t => (t.completedAt || t.archivedAt || 0) >= weekStart).length;
+        const totalCount = state.tasks.length;
+        const rate = totalCount > 0 ? Math.round((allDone.length / totalCount) * 100) : 0;
+
+        document.getElementById('statActive').textContent = String(activeTasks.length);
+        document.getElementById('statPinned').textContent = `其中 ${pinnedCount} 项置顶`;
+        document.getElementById('statTodayDone').textContent = String(todayDone);
+        document.getElementById('statTodayCreated').textContent = `今日新增 ${todayCreated} 项`;
+        document.getElementById('statWeekDone').textContent = String(weekDone);
+        document.getElementById('statRate').textContent = `${rate}%`;
+        document.getElementById('statTotalDone').textContent = `累计完成 ${allDone.length} 项`;
+
+        const pActive = totalCount > 0 ? (activeTasks.length / totalCount) * 100 : 0;
+        const pDone = totalCount > 0 ? (desktopDone.length / totalCount) * 100 : 0;
+        const pArchived = totalCount > 0 ? (archivedTasks.length / totalCount) * 100 : 0;
+
+        document.getElementById('distActive').style.width = `${pActive}%`;
+        document.getElementById('distDone').style.width = `${pDone}%`;
+        document.getElementById('distArchived').style.width = `${pArchived}%`;
+
+        document.getElementById('legendActive').textContent = `待办 ${activeTasks.length}`;
+        document.getElementById('legendDone').textContent = `桌面已完成 ${desktopDone.length}`;
+        document.getElementById('legendArchived').textContent = `历史已归档 ${archivedTasks.length}`;
+
+        const chartEl = document.getElementById('trendChart');
+        chartEl.innerHTML = '';
+
+        const days = [];
+        for (let i = 6; i >= 0; i--) {
+          const start = getStartOfDay(i);
+          const end = start + 24 * 60 * 60 * 1000;
+          const d = new Date(start);
+          const label = i === 0 ? '今天' : `${d.getMonth() + 1}/${d.getDate()}`;
+          const count = allDone.filter(t => {
+            const ts = t.completedAt || t.archivedAt || 0;
+            return ts >= start && ts < end;
+          }).length;
+          days.push({ label, count, isToday: i === 0 });
+        }
+
+        const maxCount = Math.max(1, ...days.map(d => d.count));
+
+        days.forEach(day => {
+          const col = document.createElement('div');
+          col.className = 'chart-col';
+
+          const num = document.createElement('div');
+          num.className = 'chart-count';
+          num.textContent = day.count > 0 ? String(day.count) : '';
+
+          const track = document.createElement('div');
+          track.className = 'chart-bar-track';
+
+          const fill = document.createElement('div');
+          fill.className = `chart-bar-fill ${day.isToday ? 'today' : ''}`;
+          const pct = day.count > 0 ? Math.max(8, Math.round((day.count / maxCount) * 100)) : 0;
+          fill.style.height = `${pct}%`;
+          fill.title = `${day.label} 完成 ${day.count} 项`;
+
+          track.appendChild(fill);
+
+          const labelEl = document.createElement('div');
+          labelEl.className = `chart-day ${day.isToday ? 'today' : ''}`;
+          labelEl.textContent = day.label;
+
+          col.appendChild(num);
+          col.appendChild(track);
+          col.appendChild(labelEl);
+          chartEl.appendChild(col);
+        });
+      }
+
+      function renderAll() {
+        renderRecords();
+        renderStats();
+      }
+
+      function showBanner(msg, type) {
+        backupBanner.className = `status-banner ${type}`;
+        backupBanner.textContent = msg;
+        clearTimeout(showBanner._timer);
+        showBanner._timer = setTimeout(() => {
+          backupBanner.className = 'status-banner';
+          backupBanner.textContent = '';
+        }, 3500);
+      }
+
+      // 顶部标签页切换
+      navTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          navTabs.forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          const target = tab.dataset.tab;
+          recordsView.classList.toggle('hidden', target !== 'records');
+          statsView.classList.toggle('hidden', target !== 'stats');
+          appearanceView.classList.toggle('hidden', target !== 'appearance');
+          if (target === 'stats') renderStats();
+          if (target === 'records') renderRecords();
+        });
       });
-    });
 
-    // Handle Title Change
-    titleInput.addEventListener("input", () => {
-      localStorage.setItem("lindesk_todo_title", titleInput.value || "Tasks");
-    });
+      // 搜索与筛选
+      searchInput.addEventListener('input', () => {
+        keyword = searchInput.value;
+        searchClearBtn.classList.toggle('visible', keyword.length > 0);
+        renderRecords();
+      });
 
-    // Handle Clear Completed without blocking alerts
-    clearCompletedBtn.addEventListener("click", () => {
-      let tasks = JSON.parse(localStorage.getItem('lindesk_todo_tasks')) || [];
-      const originalLength = tasks.length;
-      tasks = tasks.filter(task => !task.completed);
-      
-      const originalText = clearCompletedBtn.textContent;
-      if (tasks.length < originalLength) {
-        localStorage.setItem('lindesk_todo_tasks', JSON.stringify(tasks));
-        clearCompletedBtn.textContent = "✓ 已清理 (Cleared)";
-        clearCompletedBtn.style.background = "#10b981";
-      } else {
-        clearCompletedBtn.textContent = "无已完成任务 (None)";
-        clearCompletedBtn.style.background = "#888";
+      searchClearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        keyword = '';
+        searchClearBtn.classList.remove('visible');
+        searchInput.focus();
+        renderRecords();
+      });
+
+      timeFilter.addEventListener('change', () => {
+        rangeFilter = timeFilter.value || 'all';
+        renderRecords();
+      });
+
+      pillBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          pillBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          statusFilter = btn.dataset.status || 'all';
+          renderRecords();
+        });
+      });
+
+      // 外观与自动归档设置
+      colorSwatches.forEach(swatch => {
+        swatch.addEventListener('click', () => {
+          state.accent = swatch.dataset.color || '#0284c7';
+          syncAppearanceControls();
+          saveAndSyncState();
+        });
+      });
+
+      let titleDebounce = null;
+      titleInput.addEventListener('input', () => {
+        state.title = titleInput.value.trim() || '今日待办';
+        clearTimeout(titleDebounce);
+        titleDebounce = setTimeout(() => {
+          saveAndSyncState();
+        }, 200);
+      });
+
+      autoArchiveToggle.addEventListener('change', () => {
+        state.autoArchive = autoArchiveToggle.checked;
+        saveAndSyncState();
+      });
+
+      // JSON 导出备份
+      exportJsonBtn.addEventListener('click', () => {
+        try {
+          const payload = {
+            version: '2.0',
+            exportedAt: new Date().toISOString(),
+            tasks: state.tasks
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const d = new Date();
+          const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+          a.href = url;
+          a.download = `lindesk_todo_backup_${dateStr}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showBanner(`已导出 ${state.tasks.length} 条待办记录备份`, 'success');
+        } catch (err) {
+          showBanner('导出失败，请重试', 'error');
+        }
+      });
+
+      // JSON 导入恢复
+      importJsonBtn.addEventListener('click', () => {
+        importFileInput.value = '';
+        importFileInput.click();
+      });
+
+      importFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.tasks) ? parsed.tasks : null);
+            if (!incoming) {
+              showBanner('文件格式无效，未检测到待办列表数据', 'error');
+              return;
+            }
+            const normalized = normalizeTasks(incoming);
+            const existingIds = new Set(state.tasks.map(t => t.id));
+            let added = 0;
+            normalized.forEach(item => {
+              if (!existingIds.has(item.id)) {
+                state.tasks.push(item);
+                existingIds.add(item.id);
+                added++;
+              }
+            });
+            saveAndSyncState();
+            renderAll();
+            showBanner(`导入完成，新增恢复 ${added} 条记录`, 'success');
+          } catch (_) {
+            showBanner('JSON 解析失败，请选择正确的备份文件', 'error');
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      // 接收来自 Hub 父窗口或宿主的实时数据
+      window.addEventListener('message', (event) => {
+        const data = event && event.data;
+        if (!data || typeof data !== 'object') return;
+        if (typeof data.widgetId === 'string' && data.widgetId) {
+          targetWidgetId = data.widgetId;
+        }
+        if (
+          data.type === '__lindesk_init_widget_settings__' ||
+          data.type === '__lindesk_settings_save_success__' ||
+          data.type === 'settings_updated' ||
+          data.type === 'settings_changed'
+        ) {
+          const incoming = data.settings || (data.widget && data.widget.settingsValues);
+          if (incoming && typeof incoming === 'object') {
+            applyIncomingSettings(incoming);
+          }
+        }
+      });
+
+      if (syncChannel) {
+        syncChannel.onmessage = (event) => {
+          const data = event && event.data;
+          if (data && data.type === 'todo_state_updated' && data.settings) {
+            applyIncomingSettings(data.settings);
+          }
+        };
       }
-      
-      setTimeout(() => {
-        clearCompletedBtn.textContent = originalText;
-        clearCompletedBtn.style.background = "";
-      }, 2000);
-    });
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === STATE_KEY || e.key === LEGACY_TASKS_KEY) {
+          const local = readLocalState();
+          if (local.updatedAt >= state.updatedAt) {
+            state = local;
+            syncAppearanceControls();
+            renderAll();
+          }
+        }
+      });
+
+      // 初始化
+      state = readLocalState();
+      syncAppearanceControls();
+      renderAll();
+
+      // 向 Hub 父窗口拉取底座持久化最新数据，并做短延迟补拉防止 refreshState 竞态
+      requestLatestFromParent();
+      setTimeout(requestLatestFromParent, 180);
+      setTimeout(requestLatestFromParent, 500);
+    })();
   </script>
 </body>
 </html>

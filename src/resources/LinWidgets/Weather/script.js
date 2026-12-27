@@ -459,11 +459,12 @@ async function updateActiveWeather(forceRetry = false) {
   showNormalWeather(currentCity);
 
   const cached = getCityCache(currentCity.id);
-  if (cached && cached.data && !forceRetry) {
+  const hasValidCache = Boolean(cached && cached.data);
+  if (hasValidCache && !forceRetry) {
     renderWeatherData(currentCity, cached.data);
   } else {
     el.condition.textContent = `正在同步 ${currentCity.name} 气象...`;
-    if (el.tempLarge && (!cached || !cached.data)) {
+    if (el.tempLarge && !hasValidCache) {
       el.tempLarge.style.opacity = "0.5";
     }
   }
@@ -471,7 +472,8 @@ async function updateActiveWeather(forceRetry = false) {
   const requestId = ++activeWeatherRequestId;
 
   try {
-    const data = await fetchWeatherWithRetry(currentCity.lat, currentCity.lon, forceRetry);
+    const shouldInfiniteRetry = !hasValidCache || forceRetry;
+    const data = await fetchWeatherWithRetry(currentCity.lat, currentCity.lon, shouldInfiniteRetry);
     if (requestId !== activeWeatherRequestId) return;
     if (el.tempLarge) {
       el.tempLarge.style.opacity = "1";
@@ -484,8 +486,13 @@ async function updateActiveWeather(forceRetry = false) {
     if (el.tempLarge) {
       el.tempLarge.style.opacity = "1";
     }
-    if (!cached) {
-      el.condition.textContent = "获取天气超时，点击重试";
+    if (!hasValidCache) {
+      el.condition.textContent = "获取天气超时，后台持续重试中...";
+      setTimeout(() => {
+        if (requestId === activeWeatherRequestId) {
+          updateActiveWeather(true);
+        }
+      }, 30000);
     }
   }
 }

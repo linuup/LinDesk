@@ -54,6 +54,7 @@ private:
     QString m_widgetId;
     int m_width = 300;
     int m_height = 200;
+    QImage m_backingStore;
 
     IMPLEMENT_REFCOUNTING(CefOsrRenderHandler);
 };

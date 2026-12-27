@@ -23,12 +23,12 @@ WidgetManager::WidgetManager(QObject* parent)
     m_cefOsrEnabled = cefSettings.value("LinWidgets/CefOsrEnabled", true).toBool();
     m_hotReloadEnabled = cefSettings.value("LinWidgets/HotReloadEnabled", false).toBool();
 
-    m_runtimeHealthTimer.setInterval(kRuntimeHealthCheckIntervalMs);
-    connect(&m_runtimeHealthTimer, &QTimer::timeout, this, &WidgetManager::checkRuntimeHealth);
-
     m_saveTimer.setSingleShot(true);
     m_saveTimer.setInterval(350);
     connect(&m_saveTimer, &QTimer::timeout, this, &WidgetManager::saveToDefaultConfig);
+
+    m_systemInfoPollTimer.setTimerType(Qt::CoarseTimer);
+    connect(&m_systemInfoPollTimer, &QTimer::timeout, this, &WidgetManager::pollSystemInfoAsync);
 
     m_canvasWidget = new LinCef::LinWidgetCanvasWidget();
 }
@@ -42,8 +42,8 @@ WidgetManager::~WidgetManager()
         m_saveTimer.stop();
         saveToDefaultConfig();
     }
-    qDeleteAll(m_systemInfoWatchTimers);
-    m_systemInfoWatchTimers.clear();
+    m_systemInfoPollTimer.stop();
+    m_systemInfoWatches.clear();
     m_enabled = false;
     stopAll();
     stopWallpaper();
@@ -55,9 +55,6 @@ WidgetManager::~WidgetManager()
 
 bool WidgetManager::start()
 {
-    if (m_enabled && !m_runtimeHealthTimer.isActive()) {
-        m_runtimeHealthTimer.start();
-    }
     return m_enabled;
 }
 
@@ -340,6 +337,7 @@ bool WidgetManager::launchWidgetInstance(const WidgetInstance& instance,
         auto* osr = new LinCef::CefOsrBrowserInstance(instance.instanceId, this);
         osr->setPackagePath(instance.packagePath);
         osr->setAllowNetwork(true);
+        osr->setVisible(!m_wallpaperSuspended);
 
         connect(osr, &LinCef::CefOsrBrowserInstance::frameReady, this,
                 [this](const QString& wid, const QRect& geom, const QImage& img, const QVector<QRect>& dirty) {
@@ -353,13 +351,12 @@ bool WidgetManager::launchWidgetInstance(const WidgetInstance& instance,
                 &WidgetManager::handleBrowserCrashed);
         connect(osr, &LinCef::CefOsrBrowserInstance::imeCompositionRangeChanged, this,
                 [this](const QString& wid, const QRect& cursorRect) {
-                    if (wid == m_focusedInstanceId) {
-                        if (cursorRect.isValid()) {
-                            const QRect geom = m_layout.state(wid).geometry;
-                            m_imeCursorRect = QRect(geom.topLeft() + cursorRect.topLeft(), cursorRect.size());
-                        } else {
-                            m_imeCursorRect = QRect();
-                        }
+                    if (wid == m_focusedInstanceId && cursorRect.isValid()) {
+                        auto* browser = m_osrBrowsers.value(wid, nullptr);
+                        const QRect geom = (browser && browser->geometry().isValid())
+                            ? browser->geometry()
+                            : m_layout.state(wid).geometry;
+                        m_imeCursorRect = QRect(geom.topLeft() + cursorRect.topLeft(), cursorRect.size());
                         emit imeCursorRectChanged(m_imeCursorRect);
                     }
                 });
@@ -699,17 +696,10 @@ void WidgetManager::setEnabled(bool enabled)
 
     m_enabled = enabled;
     if (!m_enabled) {
-        if (m_runtimeHealthTimer.isActive()) {
-            m_runtimeHealthTimer.stop();
-        }
         // 主系统总开关关闭：同时停止桌面小组件与动态壁纸（保留壁纸配置以便开启时恢复）
         stopAll(true);
         if (LinCef::LinWidgetCanvasWidget::hostWidget()) {
             LinCef::LinWidgetCanvasWidget::hostWidget()->update();
-        }
-    } else {
-        if (!m_runtimeHealthTimer.isActive()) {
-            m_runtimeHealthTimer.start();
         }
     }
     emit runtimeEnabledChanged(m_enabled);
@@ -823,13 +813,12 @@ void WidgetManager::setCefOsrEnabled(bool enabled)
                         &WidgetManager::handleBrowserCrashed);
                 connect(osr, &LinCef::CefOsrBrowserInstance::imeCompositionRangeChanged, this,
                         [this](const QString& wid, const QRect& cursorRect) {
-                            if (wid == m_focusedInstanceId) {
-                                if (cursorRect.isValid()) {
-                                    const QRect geom = m_layout.state(wid).geometry;
-                                    m_imeCursorRect = QRect(geom.topLeft() + cursorRect.topLeft(), cursorRect.size());
-                                } else {
-                                    m_imeCursorRect = QRect();
-                                }
+                            if (wid == m_focusedInstanceId && cursorRect.isValid()) {
+                                auto* browser = m_osrBrowsers.value(wid, nullptr);
+                                const QRect geom = (browser && browser->geometry().isValid())
+                                    ? browser->geometry()
+                                    : m_layout.state(wid).geometry;
+                                m_imeCursorRect = QRect(geom.topLeft() + cursorRect.topLeft(), cursorRect.size());
                                 emit imeCursorRectChanged(m_imeCursorRect);
                             }
                         });
@@ -971,6 +960,8 @@ void WidgetManager::setFocusedWidget(const QString& instanceId)
 
 void WidgetManager::clearWidgetFocus()
 {
+    m_imeCursorRect = QRect();
+    emit imeCursorRectChanged(m_imeCursorRect);
     setFocusedWidget(QString());
 }
 
@@ -1363,8 +1354,8 @@ void WidgetManager::stopAll(bool includeWallpaper)
         }
         m_runningWidgets.clear();
         m_instances.clear();
-        qDeleteAll(m_systemInfoWatchTimers);
-        m_systemInfoWatchTimers.clear();
+        m_systemInfoWatches.clear();
+        updateSystemInfoPollSchedule();
         stopWallpaper(false);
     } else {
         const QStringList osrKeys = m_osrBrowsers.keys();
@@ -1393,11 +1384,6 @@ WidgetInstance WidgetManager::widgetInstance(const QString& instanceId) const
 QString WidgetManager::makeInstanceId(const WidgetManifest& manifest) const
 {
     return QStringLiteral("%1.%2").arg(manifest.id, QString::number(QDateTime::currentMSecsSinceEpoch()));
-}
-
-
-void WidgetManager::checkRuntimeHealth()
-{
 }
 
 

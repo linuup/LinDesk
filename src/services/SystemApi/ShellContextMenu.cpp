@@ -373,6 +373,9 @@ std::wstring ExecutableFromCommand(const std::wstring& command)
     return firstSpace == std::wstring::npos ? expanded : expanded.substr(0, firstSpace);
 }
 
+// Win11 菜单图标源尺寸：与 RightMenu 落盘上限一致，覆盖 200% 缩放下 16px 逻辑图标
+constexpr int kMenuIconSourceSide = 32;
+
 HBITMAP BitmapFromIconLocation(const std::wstring& location)
 {
     const std::wstring expanded = ExpandEnvironmentStringsValue(location);
@@ -405,10 +408,22 @@ HBITMAP BitmapFromIconLocation(const std::wstring& location)
         return nullptr;
     }
 
+    // 按目标尺寸选取最接近的真实帧，避免 16px 小图标在高 DPI 下被放大
+    HICON sizedIcon = nullptr;
+    UINT sizedIconId = 0;
+    if (PrivateExtractIconsW(path.c_str(), iconIndex, kMenuIconSourceSide, kMenuIconSourceSide,
+            &sizedIcon, &sizedIconId, 1, 0) > 0 && sizedIcon) {
+        HBITMAP sizedBitmap = BitmapFromIcon(sizedIcon);
+        DestroyIcon(sizedIcon);
+        if (sizedBitmap) {
+            return sizedBitmap;
+        }
+    }
+
     HICON largeIcon = nullptr;
     HICON smallIcon = nullptr;
     const UINT count = ExtractIconExW(path.c_str(), iconIndex, &largeIcon, &smallIcon, 1);
-    HICON icon = smallIcon ? smallIcon : largeIcon;
+    HICON icon = largeIcon ? largeIcon : smallIcon;
     HBITMAP bitmap = count > 0 && icon ? BitmapFromIcon(icon) : nullptr;
     if (largeIcon) {
         DestroyIcon(largeIcon);
@@ -906,8 +921,20 @@ std::wstring ShellDisplayNameForPath(const std::filesystem::path& path)
 
 HBITMAP ShellSmallIconBitmapForPath(const std::filesystem::path& path)
 {
+    // IShellItemImageFactory 按目标尺寸直接输出预乘 Alpha 位图，由系统从最大真实帧缩放
+    IShellItemImageFactory* factory = nullptr;
+    if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&factory))) && factory) {
+        HBITMAP bitmap = nullptr;
+        const SIZE size = { kMenuIconSourceSide, kMenuIconSourceSide };
+        const HRESULT hr = factory->GetImage(size, SIIGBF_ICONONLY, &bitmap);
+        factory->Release();
+        if (SUCCEEDED(hr) && bitmap) {
+            return bitmap;
+        }
+    }
+
     SHFILEINFOW info = {};
-    if (!SHGetFileInfoW(path.c_str(), 0, &info, sizeof(info), SHGFI_ICON | SHGFI_SMALLICON) || !info.hIcon) {
+    if (!SHGetFileInfoW(path.c_str(), 0, &info, sizeof(info), SHGFI_ICON | SHGFI_LARGEICON) || !info.hIcon) {
         return nullptr;
     }
 

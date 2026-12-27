@@ -12,6 +12,7 @@ class CefManager : public QObject {
 
 public:
     static CefManager* instance();
+    static CefManager* existingInstance();
 
     bool initialize(QString* errorMessage = nullptr);
     void shutdown();
@@ -41,6 +42,8 @@ private:
 
     static CefManager* s_instance;
     bool m_initialized = false;
+    bool m_inMessageLoopWork = false;
+    bool m_reentrancyDetected = false;
     QTimer* m_pumpWorkTimer = nullptr;
     QTimer* m_idleWatchdogTimer = nullptr;
 };

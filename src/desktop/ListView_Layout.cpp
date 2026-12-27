@@ -1112,13 +1112,20 @@ void ListView::updateAllItemRenderData()
     const DesktopRenderParams params = currentRenderParams();
     const QString focusedDesktopPath = effectiveFocusedDesktopPath();
     const QString focusedBoxPath = effectiveFocusedBoxPath();
+    const bool hasFocusedDesktop = !m_focusedDesktopPath.isEmpty() && !focusedDesktopPath.isEmpty();
+    const bool hasFocusedBox = !m_focusedBoxPath.isEmpty() && !focusedBoxPath.isEmpty();
+    const bool hasAnyFocus = hasFocusedDesktop || hasFocusedBox;
     bool rebuiltAny = false;
 
     for (auto& state : m_itemStates) {
-        const QString normalizedPath = normalizeDesktopItemPath(state.model.filePath);
-        state.model.focused =
-            (!m_focusedDesktopPath.isEmpty() && normalizedPath == focusedDesktopPath) ||
-            (!m_focusedBoxPath.isEmpty() && normalizedPath == focusedBoxPath);
+        if (hasAnyFocus) {
+            const QString normalizedPath = normalizeDesktopItemPath(state.model.filePath);
+            state.model.focused =
+                (hasFocusedDesktop && normalizedPath == focusedDesktopPath) ||
+                (hasFocusedBox && normalizedPath == focusedBoxPath);
+        } else {
+            state.model.focused = false;
+        }
 
         if (!state.renderDataDirty) {
             continue;

@@ -20,6 +20,7 @@
 #include <QScreen>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QThreadPool>
 #include <QWindow>
 #include <QStyleFactory>
 #include <QFileInfo>
@@ -33,6 +34,7 @@
 #include <QtMath>
 #include <QCoreApplication>
 #include <QHash>
+#include <QVarLengthArray>
 #include <limits>
 #include <climits>
 #include <vector>
@@ -471,49 +473,59 @@ inline QImage gaussianBlurImageFast(const QImage& source, int radius)
     QImage horizontal(input.size(), QImage::Format_ARGB32_Premultiplied);
     QImage output(input.size(), QImage::Format_ARGB32_Premultiplied);
     const QVector<qreal> kernel = gaussianKernel(radius);
-    const qreal* kData = kernel.constData();
+    const int kLen = radius * 2 + 1;
+    QVarLengthArray<int, 33> fixedKernel(kLen);
+    int kernelSum = 0;
+    for (int i = 0; i < kLen; ++i) {
+        fixedKernel[i] = qRound(kernel[i] * 65536.0);
+        kernelSum += fixedKernel[i];
+    }
+    fixedKernel[radius] += (65536 - kernelSum);
+    const int* kData = fixedKernel.constData();
 
-    // Horizontal 1D Convolution with scanLine
+    // Horizontal 1D Convolution with fixed-point integer arithmetic
     for (int y = 0; y < h; ++y) {
         const QRgb* srcLine = reinterpret_cast<const QRgb*>(input.constScanLine(y));
         QRgb* dstLine = reinterpret_cast<QRgb*>(horizontal.scanLine(y));
         for (int x = 0; x < w; ++x) {
-            qreal a = 0.0, r = 0.0, g = 0.0, b = 0.0;
+            int a = 0, r = 0, g = 0, b = 0;
             for (int k = -radius; k <= radius; ++k) {
                 const int sx = qBound(0, x + k, w - 1);
                 const QRgb px = srcLine[sx];
-                const qreal weight = kData[k + radius];
+                const int weight = kData[k + radius];
                 a += qAlpha(px) * weight;
                 r += qRed(px) * weight;
                 g += qGreen(px) * weight;
                 b += qBlue(px) * weight;
             }
-            dstLine[x] = qRgba(qBound(0, qRound(r), 255),
-                               qBound(0, qRound(g), 255),
-                               qBound(0, qRound(b), 255),
-                               qBound(0, qRound(a), 255));
+            dstLine[x] = qRgba(qBound(0, (r + 32768) >> 16, 255),
+                               qBound(0, (g + 32768) >> 16, 255),
+                               qBound(0, (b + 32768) >> 16, 255),
+                               qBound(0, (a + 32768) >> 16, 255));
         }
     }
 
-    // Vertical 1D Convolution with scanLine
+    // Vertical 1D Convolution with pre-resolved row pointers and fixed-point arithmetic
+    QVarLengthArray<const QRgb*, 33> rowPtrs(kLen);
     for (int y = 0; y < h; ++y) {
+        for (int k = -radius; k <= radius; ++k) {
+            rowPtrs[k + radius] = reinterpret_cast<const QRgb*>(horizontal.constScanLine(qBound(0, y + k, h - 1)));
+        }
         QRgb* dstLine = reinterpret_cast<QRgb*>(output.scanLine(y));
         for (int x = 0; x < w; ++x) {
-            qreal a = 0.0, r = 0.0, g = 0.0, b = 0.0;
-            for (int k = -radius; k <= radius; ++k) {
-                const int sy = qBound(0, y + k, h - 1);
-                const QRgb* srcLine = reinterpret_cast<const QRgb*>(horizontal.constScanLine(sy));
-                const QRgb px = srcLine[x];
-                const qreal weight = kData[k + radius];
+            int a = 0, r = 0, g = 0, b = 0;
+            for (int i = 0; i < kLen; ++i) {
+                const QRgb px = rowPtrs[i][x];
+                const int weight = kData[i];
                 a += qAlpha(px) * weight;
                 r += qRed(px) * weight;
                 g += qGreen(px) * weight;
                 b += qBlue(px) * weight;
             }
-            dstLine[x] = qRgba(qBound(0, qRound(r), 255),
-                               qBound(0, qRound(g), 255),
-                               qBound(0, qRound(b), 255),
-                               qBound(0, qRound(a), 255));
+            dstLine[x] = qRgba(qBound(0, (r + 32768) >> 16, 255),
+                               qBound(0, (g + 32768) >> 16, 255),
+                               qBound(0, (b + 32768) >> 16, 255),
+                               qBound(0, (a + 32768) >> 16, 255));
         }
     }
 
@@ -590,33 +602,54 @@ inline void applyNoiseLayer(QImage& image, int alpha)
     applyMicroNoiseLayer(image, 6);
 }
 
-// Build pure, highly vibrant Windows 11 Fluent Acrylic wallpaper base
-inline QPixmap buildAcrylicWallpaperBase(const QPixmap& source)
+// Shared 128x128 micro-crystalline noise tile (~64 KB) for glass box overlay.
+// Must only be called on the UI thread.
+inline const QPixmap& acrylicMicroNoiseTile()
 {
-    if (source.isNull()) {
-        return QPixmap();
+    static QPixmap s_tile;
+    if (s_tile.isNull()) {
+        constexpr int kTileSize = 128;
+        QImage tileImg(kTileSize, kTileSize, QImage::Format_ARGB32_Premultiplied);
+        tileImg.fill(Qt::transparent);
+        for (int y = 0; y < kTileSize; ++y) {
+            QRgb* line = reinterpret_cast<QRgb*>(tileImg.scanLine(y));
+            for (int x = 0; x < kTileSize; ++x) {
+                const uint hash = static_cast<uint>((x * 1664525) ^ (y * 1013904223) ^ 0x4f1bbcd);
+                const int delta = static_cast<int>(hash % 13) - 6;
+                if (delta > 0) {
+                    const int alpha = qMin(255, delta + 2);
+                    line[x] = qRgba(alpha, alpha, alpha, alpha);
+                } else if (delta < 0) {
+                    const int alpha = qMin(255, -delta + 2);
+                    line[x] = qRgba(0, 0, 0, alpha);
+                } else {
+                    line[x] = 0;
+                }
+            }
+        }
+        s_tile = QPixmap::fromImage(tileImg);
     }
-    const qreal dpr = source.devicePixelRatio();
-    const QImage sourceImage = source.toImage();
-    const QSize originalSize = sourceImage.size();
-    if (originalSize.isEmpty()) {
-        return QPixmap();
-    }
+    return s_tile;
+}
 
-    constexpr int kDownsample = 4;
-    const QSize downSize(qMax(1, originalSize.width() / kDownsample),
-                         qMax(1, originalSize.height() / kDownsample));
-    QImage downSampled = sourceImage.scaled(downSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+// Build pure, highly vibrant Windows 11 Fluent Acrylic wallpaper base from an already 4x-downsampled image (thread-safe QImage path)
+inline QImage buildAcrylicWallpaperFromDownsampled(const QImage& downSampledInput, const QSize& outputSize, qreal dpr = 1.0, bool applyNoise = true)
+{
+    if (downSampledInput.isNull() || outputSize.isEmpty()) {
+        return QImage();
+    }
 
     // Fast 1D Separable Gaussian Convolution (equivalent to ~28px radius at full scale)
     constexpr int kBlurRadius = 7;
-    downSampled = gaussianBlurImageFast(downSampled, kBlurRadius);
+    QImage downSampled = gaussianBlurImageFast(downSampledInput, kBlurRadius);
 
     // Saturation Boost: recover color vibrancy lost during convolution blur
     boostColorSaturation(downSampled, 1.45, 1.05);
 
-    // Smooth bilinear upsampling back to original size
-    QImage restored = downSampled.scaled(originalSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    // Upsample only when caller explicitly requests a larger target size
+    QImage restored = (downSampled.size() == outputSize)
+        ? downSampled
+        : downSampled.scaled(outputSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
     // Authentic Windows Fluent Exclusion Blend: balance dynamic range and bring out pure color tone
     QPainter overlayPainter(&restored);
@@ -624,11 +657,40 @@ inline QPixmap buildAcrylicWallpaperBase(const QPixmap& source)
     overlayPainter.fillRect(restored.rect(), QColor(235, 235, 235, 36));
     overlayPainter.end();
 
-    // Apply micro-crystalline frosted noise
-    applyMicroNoiseLayer(restored, 6);
+    if (applyNoise) {
+        applyMicroNoiseLayer(restored, 6);
+    }
 
     if (dpr > 1.0) {
         restored.setDevicePixelRatio(dpr);
+    }
+    return restored;
+}
+
+// Build pure, highly vibrant Windows 11 Fluent Acrylic wallpaper base (thread-safe QImage path)
+inline QImage buildAcrylicWallpaperBaseImage(const QImage& sourceImage, qreal dpr = 1.0)
+{
+    const QSize originalSize = sourceImage.size();
+    if (sourceImage.isNull() || originalSize.isEmpty()) {
+        return QImage();
+    }
+
+    constexpr int kDownsample = 4;
+    const QSize downSize(qMax(1, originalSize.width() / kDownsample),
+                         qMax(1, originalSize.height() / kDownsample));
+    const QImage downSampled = sourceImage.scaled(downSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    return buildAcrylicWallpaperFromDownsampled(downSampled, originalSize, dpr);
+}
+
+// Build pure, highly vibrant Windows 11 Fluent Acrylic wallpaper base
+inline QPixmap buildAcrylicWallpaperBase(const QPixmap& source)
+{
+    if (source.isNull()) {
+        return QPixmap();
+    }
+    const QImage restored = buildAcrylicWallpaperBaseImage(source.toImage(), source.devicePixelRatio());
+    if (restored.isNull()) {
+        return QPixmap();
     }
     return QPixmap::fromImage(restored);
 }

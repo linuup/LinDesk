@@ -1,5 +1,11 @@
 #include "desktop/ListView_Internal.h"
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <imm.h>
+#pragma comment(lib, "imm32.lib")
+#endif
+
 // ============================================================================
 // ListView Mouse, Keyboard, Wheel & Window Event Implementation
 // ============================================================================
@@ -169,6 +175,25 @@ void ListView::mousePressEvent(QMouseEvent* event)
                 m_forwardingMouseToWidget = true;
                 this->activateWindow();
                 this->setFocus(Qt::MouseFocusReason);
+                m_imeCursorRect = QRect(event->pos().x(), event->pos().y(), 1, 20);
+                updateMicroFocus();
+#ifdef Q_OS_WIN
+                HWND hwnd = reinterpret_cast<HWND>(this->winId());
+                if (hwnd && IsWindow(hwnd)) {
+                    HIMC himc = ImmGetContext(hwnd);
+                    if (himc) {
+                        CANDIDATEFORM candForm;
+                        candForm.dwIndex = 0;
+                        candForm.dwStyle = CFS_CANDIDATEPOS;
+                        candForm.ptCurrentPos.x = event->pos().x();
+                        candForm.ptCurrentPos.y = event->pos().y() + 22;
+                        ImmSetCandidateWindow(himc, &candForm);
+                        ImmReleaseContext(hwnd, himc);
+                    }
+                    CreateCaret(hwnd, NULL, 1, 20);
+                    SetCaretPos(event->pos().x(), event->pos().y());
+                }
+#endif
                 event->accept();
                 return;
             }

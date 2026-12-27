@@ -1,14 +1,14 @@
 {
   "id": "lindesk.sysmonitor",
   "name": "SysMonitor Pro",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "author": "LinDesk",
-  "description": "极简专业桌面硬件遥测面板，直观呈现处理器主频与功耗、显卡传感器、物理内存、驱动器阵列与网络吞吐。",
+  "description": "专业桌面硬件遥测面板，精准呈现处理器负载与主频、显卡温度与动态显存、物理内存、存储卷与 64 位实时网络吞吐。",
   "icon": "icon.png",
   "width": 320,
   "height": 420,
-  "minWidth": 140,
-  "minHeight": 36,
+  "minWidth": 150,
+  "minHeight": 42,
   "maxWidth": 1920,
   "maxHeight": 1200,
   "autoLoad": true,
@@ -16,73 +16,121 @@
   "transparent": true,
   "resizable": true,
   "entry": "index.html",
+  "settings": "settings.html",
   "settingsSchema": [
-    {
-      "key": "refreshInterval",
-      "type": "select",
-      "title": "采样刷新间隔",
-      "description": "硬件传感器与负载采样周期，数值越小响应越灵敏，数值越大后台能耗越低。",
-      "default": "1000",
-      "options": [
-        {
-          "label": "500ms 极速响应",
-          "value": "500"
-        },
-        {
-          "label": "1000ms 标准平衡",
-          "value": "1000"
-        },
-        {
-          "label": "2000ms 均衡省电",
-          "value": "2000"
-        },
-        {
-          "label": "5000ms 超低功耗",
-          "value": "5000"
-        }
-      ]
-    },
-    {
-      "key": "theme",
-      "type": "select",
-      "title": "主题模式",
-      "description": "切换深色或浅色外观界面风格。",
-      "default": "light",
-      "options": [
-        {
-          "label": "浅色纯净",
-          "value": "light"
-        },
-        {
-          "label": "暗夜深邃",
-          "value": "dark"
-        }
-      ]
-    },
     {
       "key": "viewMode",
       "type": "select",
       "title": "布局排版模式",
-      "description": "在标准舒适卡片与高密度极简条之间切换。",
+      "description": "按窗口尺寸自动切换最佳形态，或强制固定为指定布局模式。",
       "default": "auto",
       "options": [
-        {
-          "label": "自动自适应 (根据窗口比例切换)",
-          "value": "auto"
-        },
-        {
-          "label": "标准舒适卡片 (垂直面板)",
-          "value": "standard"
-        },
-        {
-          "label": "灵动状态栏胶囊 (水平横条)",
-          "value": "capsule"
-        },
-        {
-          "label": "高密度极简条 (纵向迷你)",
-          "value": "compact"
-        }
+        { "label": "自动自适应", "value": "auto" },
+        { "label": "标准纵向卡片", "value": "standard" },
+        { "label": "宽屏横向网格", "value": "wide" },
+        { "label": "灵动横条胶囊", "value": "capsule" },
+        { "label": "极简紧凑列表", "value": "compact" }
       ]
+    },
+    {
+      "key": "refreshInterval",
+      "type": "select",
+      "title": "采样刷新间隔",
+      "description": "硬件负载与网络吞吐的采样周期，数值越小响应越灵敏，数值越大后台能耗越低。",
+      "default": "1000",
+      "options": [
+        { "label": "500ms 极速响应", "value": "500" },
+        { "label": "1000ms 标准平衡", "value": "1000" },
+        { "label": "2000ms 均衡省电", "value": "2000" },
+        { "label": "5000ms 超低功耗", "value": "5000" }
+      ]
+    },
+    {
+      "key": "panelOpacity",
+      "type": "integer",
+      "title": "面板背景不透明度",
+      "description": "调节主面板底色浓度，0 为完全透明融入壁纸，100 为高对比度实底卡片。",
+      "default": 88,
+      "minimum": 0,
+      "maximum": 100,
+      "step": 5
+    },
+    {
+      "key": "overloadThreshold",
+      "type": "integer",
+      "title": "高负载警示阈值",
+      "description": "硬件占用率或显卡温度超过该百分比阈值时，触发珊瑚红警示高亮。",
+      "default": 85,
+      "minimum": 60,
+      "maximum": 95,
+      "step": 5
+    },
+    {
+      "key": "uptimeMode",
+      "type": "select",
+      "title": "运行时间基准",
+      "description": "选择顶部运行时间胶囊展示本次通电时长或内核累计运行时间。",
+      "default": "boot",
+      "options": [
+        { "label": "本次通电时长", "value": "boot" },
+        { "label": "内核累计时长", "value": "kernel" }
+      ]
+    },
+    {
+      "key": "showCpu",
+      "type": "boolean",
+      "title": "显示 CPU 处理器",
+      "description": "在概览面板与横条胶囊中显示处理器负载与频率。",
+      "default": true
+    },
+    {
+      "key": "showGpu",
+      "type": "boolean",
+      "title": "显示 GPU 显卡",
+      "description": "在概览面板与横条胶囊中显示显卡负载、核心温度与动态显存。",
+      "default": true
+    },
+    {
+      "key": "showRam",
+      "type": "boolean",
+      "title": "显示 RAM 内存",
+      "description": "在概览面板与横条胶囊中显示物理内存占用与已用容量。",
+      "default": true
+    },
+    {
+      "key": "showDisk",
+      "type": "boolean",
+      "title": "显示 DISK 存储",
+      "description": "在概览面板中显示系统存储卷空间使用率。",
+      "default": true
+    },
+    {
+      "key": "showNetwork",
+      "type": "boolean",
+      "title": "显示 NET 网络",
+      "description": "在概览面板与宽横条胶囊中显示实时下行与上行吞吐速率。",
+      "default": true
+    },
+    {
+      "key": "showDeviceNames",
+      "type": "boolean",
+      "title": "显示硬件型号名称",
+      "description": "关闭后仅展示模块徽章与核心数值，获得更简洁的视觉观感。",
+      "default": true
+    },
+    {
+      "key": "showProgressBars",
+      "type": "boolean",
+      "title": "显示底部能量进度条",
+      "description": "控制卡片底部的实时占用率进度条显隐。",
+      "default": true
+    },
+    {
+      "key": "showUptime",
+      "type": "boolean",
+      "title": "显示系统运行时间",
+      "description": "控制 CPU 卡片右上角的系统运行时间胶囊显隐。",
+      "default": true
     }
   ]
 }

@@ -39,32 +39,6 @@
   --bar-track: rgba(15, 23, 42, 0.05);
 }
 
-body.dark-theme {
-  --bg-panel: rgba(15, 23, 42, 0.82);
-  --border-glass: rgba(255, 255, 255, 0.14);
-  --highlight-glass: rgba(255, 255, 255, 0.16);
-  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 20px 48px -12px rgba(0, 0, 0, 0.45);
-
-  --card-bg: rgba(30, 41, 59, 0.72);
-  --card-border: rgba(255, 255, 255, 0.08);
-  --card-hover: rgba(51, 65, 85, 0.9);
-  --inner-well: rgba(15, 23, 42, 0.65);
-
-  --text-main: #f8fafc;
-  --text-sub: #94a3b8;
-  --text-dim: #64748b;
-
-  --accent-cyan: #38bdf8;
-  --accent-purple: #c084fc;
-  --accent-blue: #60a5fa;
-  --accent-emerald: #34d399;
-  --accent-amber: #fbbf24;
-  --accent-teal: #2dd4bf;
-  --accent-coral: #f87171;
-
-  --bar-track: rgba(255, 255, 255, 0.08);
-}
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -155,10 +129,6 @@ body.mode-compact .energy-rail {
   -webkit-app-region: drag;
 }
 
-body.dark-theme .glass-panel {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--panel-shadow);
-}
-
 /* ================= LEVEL 1: OVERVIEW ROOT ================= */
 .overview-stage {
   width: 100%;
@@ -202,22 +172,11 @@ body.dark-theme .glass-panel {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-body.dark-theme .hardware-card {
-  background: linear-gradient(145deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.65) 100%);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-}
-
 .hardware-card:hover {
   background: linear-gradient(145deg, #ffffff 0%, rgba(241, 245, 249, 0.85) 100%);
   border-color: rgba(37, 99, 235, 0.25);
   transform: translateY(-1.5px);
   box-shadow: 0 6px 18px -2px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-}
-
-body.dark-theme .hardware-card:hover {
-  background: linear-gradient(145deg, rgba(51, 65, 85, 0.9) 0%, rgba(30, 41, 59, 0.85) 100%);
-  border-color: rgba(96, 165, 250, 0.35);
-  box-shadow: 0 6px 18px -2px rgba(0, 0, 0, 0.4);
 }
 
 /* Hero Cards subtle identity badges */
@@ -236,45 +195,30 @@ body.dark-theme .hardware-card:hover {
   color: #0284c7;
   background: rgba(2, 132, 199, 0.1);
 }
-body.dark-theme .badge-cpu {
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.15);
-}
 
 .badge-gpu {
   color: #7c3aed;
   background: rgba(124, 58, 237, 0.1);
-}
-body.dark-theme .badge-gpu {
-  color: #c084fc;
-  background: rgba(192, 132, 252, 0.15);
 }
 
 .badge-ram {
   color: #2563eb;
   background: rgba(37, 99, 235, 0.1);
 }
-body.dark-theme .badge-ram {
-  color: #60a5fa;
-  background: rgba(96, 165, 250, 0.15);
-}
 
 .badge-disk {
   color: #0d9488;
   background: rgba(13, 148, 136, 0.1);
-}
-body.dark-theme .badge-disk {
-  color: #2dd4bf;
-  background: rgba(45, 212, 191, 0.15);
 }
 
 .badge-net {
   color: #059669;
   background: rgba(5, 150, 105, 0.1);
 }
-body.dark-theme .badge-net {
-  color: #34d399;
-  background: rgba(52, 211, 153, 0.15);
+
+.badge-battery {
+  color: #059669;
+  background: rgba(5, 150, 105, 0.12);
 }
 
 .hardware-card.card-overload {
@@ -408,10 +352,6 @@ body.dark-theme .badge-net {
   background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
   box-shadow: 0 0 8px rgba(37, 99, 235, 0.25);
   transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s ease;
-}
-
-body.dark-theme .energy-fill {
-  box-shadow: 0 0 10px rgba(96, 165, 250, 0.35);
 }
 
 /* Secondary Tier: 50% / 50% Sub-Grid Row */
@@ -553,11 +493,6 @@ body.dark-theme .energy-fill {
   transform: translateX(-1px);
 }
 
-body.dark-theme .back-btn:hover {
-  background: rgba(51, 65, 85, 0.95);
-  color: #ffffff;
-}
-
 .overlay-content-scroll {
   flex: 1;
   display: none;
@@ -590,11 +525,6 @@ body.dark-theme .back-btn:hover {
   align-items: center;
   justify-content: space-between;
   box-shadow: 0 2px 6px rgba(0, 113, 227, 0.05);
-}
-
-body.dark-theme .detail-hero-box {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.6) 100%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
 .dh-left {
@@ -678,9 +608,6 @@ body.dark-theme .detail-hero-box {
   border-color: var(--accent-purple);
   color: var(--accent-purple);
 }
-body.dark-theme .gpu-pill-tab.active {
-  background: rgba(192, 132, 252, 0.18);
-}
 
 /* Property Sheet */
 .prop-sheet-card {
@@ -711,10 +638,6 @@ body.dark-theme .gpu-pill-tab.active {
 
 .prop-row:nth-child(even) {
   background: rgba(0, 0, 0, 0.015);
-}
-
-body.dark-theme .prop-row:nth-child(even) {
-  background: rgba(255, 255, 255, 0.02);
 }
 
 .prop-row:hover {
@@ -768,11 +691,6 @@ body.dark-theme .prop-row:nth-child(even) {
   position: relative;
 }
 
-body.dark-theme .prop-v {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.06);
-}
-
 /* 明显的悬停态：背景与底板深度融合，微蓝边框，复制徽标指示 */
 .prop-row:hover .prop-v {
   background: #ffffff;
@@ -780,13 +698,6 @@ body.dark-theme .prop-v {
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.12);
   color: var(--accent-blue);
   transform: translateY(-0.5px);
-}
-
-body.dark-theme .prop-row:hover .prop-v {
-  background: rgba(30, 41, 59, 0.95);
-  border-color: rgba(96, 165, 250, 0.5);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  color: #93c5fd;
 }
 
 /* 复制成功时的激活态 */
@@ -836,13 +747,6 @@ body.dark-theme .prop-row:hover .prop-v {
   border-radius: 50%;
   background: var(--accent-blue);
   box-shadow: 0 0 6px var(--accent-blue);
-}
-
-body.dark-theme .copy-toast {
-  background: rgba(30, 41, 59, 0.88);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #f8fafc;
-  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.4);
 }
 
 .copy-toast.show {
@@ -989,10 +893,6 @@ body.dark-theme .copy-toast {
   box-shadow: 0 2px 8px rgba(0, 113, 227, 0.06);
 }
 
-body.dark-theme .mem-hero-card {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.6) 100%);
-}
-
 .mem-hero-top {
   display: flex;
   align-items: flex-start;
@@ -1041,10 +941,6 @@ body.dark-theme .mem-hero-card {
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 12px;
-}
-body.dark-theme .mem-pill-badge {
-  background: rgba(59, 130, 246, 0.16);
-  border: 1px solid rgba(59, 130, 246, 0.35);
 }
 
 .mem-freq-tag {
@@ -1399,10 +1295,6 @@ body.dark-theme .mem-pill-badge {
   box-shadow: 0 2px 8px rgba(13, 148, 136, 0.06);
 }
 
-body.dark-theme .disk-hero-card {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.6) 100%);
-}
-
 .disk-hero-top {
   display: flex;
   align-items: flex-start;
@@ -1443,10 +1335,6 @@ body.dark-theme .disk-hero-card {
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 12px;
-}
-body.dark-theme .disk-pill-badge {
-  background: rgba(45, 212, 191, 0.16);
-  border: 1px solid rgba(45, 212, 191, 0.35);
 }
 
 .disk-free-tag {
@@ -1496,10 +1384,6 @@ body.dark-theme .disk-pill-badge {
   flex-direction: column;
   gap: 6px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
-}
-
-body.dark-theme .main-drive-card {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.6) 100%);
 }
 
 .mdc-head {
@@ -1562,10 +1446,6 @@ body.dark-theme .main-drive-card {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(240, 253, 250, 0.65) 100%);
   border-left: 3.5px solid var(--accent-teal);
   box-shadow: 0 2px 6px rgba(13, 148, 136, 0.05);
-}
-
-body.dark-theme .detail-hero-box.disk-hero-accent {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.6) 100%);
 }
 
 .drives-modern-grid {
@@ -1685,11 +1565,6 @@ body.dark-theme .detail-hero-box.disk-hero-accent {
   animation: bannerFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-body.dark-theme .telemetry-status-bar {
-  background: rgba(245, 158, 11, 0.12);
-  border-color: rgba(245, 158, 11, 0.28);
-}
-
 @keyframes bannerFadeIn {
   from { opacity: 0; transform: translateY(-3px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1739,22 +1614,10 @@ body.dark-theme .telemetry-status-bar {
   font-family: inherit;
 }
 
-body.dark-theme .tsb-action-btn {
-  background: rgba(245, 158, 11, 0.2);
-  border-color: rgba(245, 158, 11, 0.4);
-  color: #fbbf24;
-}
-
 .tsb-action-btn:hover {
   background: #f59e0b;
   border-color: #f59e0b;
   color: #ffffff;
-}
-
-body.dark-theme .tsb-action-btn:hover {
-  background: #f59e0b;
-  border-color: #f59e0b;
-  color: #0f172a;
 }
 
 .standby-state .hardware-card {
@@ -1776,7 +1639,7 @@ body.dark-theme .tsb-action-btn:hover {
 }
 
 
-/* ================= MINIMAL CAPSULE STATUS BAR ================= */
+/* ================= DYNAMIC LUXURY CAPSULE MODE ================= */
 body.mode-capsule .overview-stage,
 body.mode-capsule .detail-overlay {
   display: none !important;
@@ -1791,61 +1654,338 @@ body.mode-capsule .capsule-stage {
 }
 
 body.mode-capsule .glass-panel {
-  padding: 2px 14px !important;
-  border-radius: 20px !important;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
-  border: 1px solid var(--border-glass) !important;
-}
-
-body.dark-theme.mode-capsule .glass-panel {
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  padding: 4px 8px !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  background: var(--bg-panel);
 }
 
 .capsule-container {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
   height: 100%;
 }
 
-.capsule-pill {
+.cap-bubble {
+  position: relative;
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+}
+
+.cap-bubble:hover {
+  transform: translateY(-1.5px);
+  background: #ffffff;
+  box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.08);
+}
+
+.cap-bubble-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
-  user-select: none;
-  cursor: default;
 }
 
-.cap-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-dim);
-  letter-spacing: 0.02em;
+.cap-bubble.cap-cpu {
+  background: linear-gradient(135deg, rgba(240, 249, 255, 0.85) 0%, rgba(255, 255, 255, 0.85) 100%);
+  border-color: rgba(186, 230, 253, 0.9);
+}
+.cap-bubble.cap-cpu:hover {
+  border-color: #38bdf8;
+  box-shadow: 0 6px 16px -2px rgba(2, 132, 199, 0.16);
 }
 
-.cap-val {
-  font-size: 12.5px;
-  font-weight: 700;
+.cap-bubble.cap-gpu {
+  background: linear-gradient(135deg, rgba(250, 245, 255, 0.85) 0%, rgba(255, 255, 255, 0.85) 100%);
+  border-color: rgba(233, 213, 255, 0.9);
+}
+.cap-bubble.cap-gpu:hover {
+  border-color: #c084fc;
+  box-shadow: 0 6px 16px -2px rgba(124, 58, 237, 0.16);
+}
+
+.cap-bubble.cap-ram {
+  background: linear-gradient(135deg, rgba(236, 253, 245, 0.85) 0%, rgba(255, 255, 255, 0.85) 100%);
+  border-color: rgba(167, 243, 208, 0.9);
+}
+.cap-bubble.cap-ram:hover {
+  border-color: #34d399;
+  box-shadow: 0 6px 16px -2px rgba(5, 150, 105, 0.16);
+}
+
+.cap-bubble.cap-net {
+  background: linear-gradient(135deg, rgba(240, 253, 250, 0.85) 0%, rgba(255, 255, 255, 0.85) 100%);
+  border-color: rgba(153, 246, 228, 0.9);
+}
+.cap-bubble.cap-net:hover {
+  border-color: #2dd4bf;
+  box-shadow: 0 6px 16px -2px rgba(13, 148, 136, 0.16);
+}
+
+.cap-bubble.cap-battery {
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.85) 0%, rgba(255, 255, 255, 0.85) 100%);
+  border-color: rgba(187, 247, 208, 0.9);
+}
+
+.cap-bubble.cap-battery:hover {
+  border-color: #34d399;
+  box-shadow: 0 6px 16px -2px rgba(16, 185, 129, 0.16);
+}
+
+.cap-badge-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1.5px 5.5px;
+  border-radius: 5px;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.cap-badge-cpu { background: #0284c7; }
+.cap-badge-gpu { background: #7c3aed; }
+.cap-badge-ram { background: #059669; }
+.cap-badge-net { background: #0d9488; }
+.cap-badge-battery { background: #10b981; }
+
+.cap-metric {
+  font-size: 13px;
+  font-weight: 800;
   color: var(--text-main);
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
-.cap-sub {
-  font-size: 11px;
-  font-weight: 500;
+.cap-meta-pill {
+  font-size: 10.5px;
+  font-weight: 600;
   color: var(--text-sub);
-  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(203, 213, 225, 0.6);
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
-.cap-divider {
-  width: 1px;
-  height: 10px;
-  background: var(--card-border);
-  opacity: 0.8;
-  flex-shrink: 0;
+.cap-micro-rail {
+  width: 100%;
+  height: 2px;
+  background: rgba(15, 23, 42, 0.06);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.cap-micro-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cap-fill-cpu { background: linear-gradient(90deg, #38bdf8, #0284c7); }
+.cap-fill-gpu { background: linear-gradient(90deg, #c084fc, #7c3aed); }
+.cap-fill-ram { background: linear-gradient(90deg, #34d399, #059669); }
+.cap-fill-battery { background: linear-gradient(90deg, #34d399, #10b981); }
+
+.cap-net-flow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.cap-flow-down {
+  color: #059669;
+}
+
+.cap-flow-up {
+  color: #0284c7;
+}
+
+body.mode-capsule.capsule-tight .cap-meta-pill {
+  display: none !important;
+}
+
+body.mode-capsule.capsule-tight .cap-bubble {
+  padding: 3px 7px;
+}
+
+body.mode-capsule.capsule-tight .capsule-container {
+  gap: 5px;
+}
+
+/* ================= USER SETTINGS VISIBILITY & OPACITY ================= */
+body.hide-device-names .device-name {
+  display: none !important;
+}
+
+body.hide-progress-bars .energy-rail {
+  display: none !important;
+}
+
+body.hide-uptime .uptime-pill {
+  display: none !important;
+}
+
+.module-hidden {
+  display: none !important;
+}
+
+.sub-grid-row.single-sub-card {
+  grid-template-columns: 1fr !important;
+}
+
+body.panel-transparent .glass-panel {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.panel-transparent .hardware-card {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ================= CAPSULE ADAPTIVE ENHANCEMENT ================= */
+body.mode-capsule.capsule-tight .cap-sub {
+  display: none !important;
+}
+
+body.mode-capsule.capsule-tight .capsule-container {
+  gap: 8px;
+}
+
+.cap-net-pill .cap-val {
+  min-width: auto;
+  font-size: 11.5px;
+}
+
+/* ================= WIDE HORIZONTAL DASHBOARD MODE ================= */
+body.mode-wide .glass-panel {
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+
+body.mode-wide .overview-stage {
+  height: 100%;
+}
+
+body.mode-wide .module-cards-stack {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)) !important;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px !important;
+  height: 100%;
+  flex: 1 1 auto;
+}
+
+body.mode-wide .sub-grid-row {
+  display: contents !important;
+}
+
+body.mode-wide .hardware-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  justify-content: space-between;
+  min-height: 0;
+  gap: 6px;
+}
+
+body.mode-wide .big-number {
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+body.mode-wide .device-name {
+  max-width: 110px;
+}
+
+body.mode-wide .sub-card .card-title-row {
+  margin-bottom: 2px;
+}
+
+body.mode-wide .net-stream-stack {
+  gap: 3px;
+}
+
+/* ================= ENHANCED COMPACT MINI MODE ================= */
+body.mode-compact .glass-panel {
+  padding: 6px 7px;
+  border-radius: 12px;
+}
+
+body.mode-compact .module-cards-stack {
+  gap: 4px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+body.mode-compact .device-name,
+body.mode-compact .uptime-pill {
+  display: none !important;
+}
+
+body.mode-compact .hardware-card {
+  padding: 5px 7px;
+  border-radius: 7px;
+  gap: 3px;
+  flex: 1 1 0;
+  min-height: 0;
+  justify-content: center;
+}
+
+body.mode-compact .card-metrics-row {
+  margin: 0;
+}
+
+body.mode-compact .big-number {
+  font-size: 16px;
+  line-height: 1;
+}
+
+body.mode-compact .unit-percent {
+  font-size: 10px;
+}
+
+body.mode-compact .secondary-telemetry {
+  font-size: 10px;
+  gap: 1px;
+}
+
+body.mode-compact .sub-grid-row {
+  gap: 4px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+body.mode-compact .sub-card {
+  padding: 4px 6px;
+}
+
+body.mode-compact .sub-card-secondary {
+  font-size: 9.5px;
+}
+
+body.mode-compact .stream-line {
+  font-size: 10px;
+}
+
+body.mode-compact .energy-rail {
+  height: 2px;
+  margin-top: 2px;
 }
 
 </style>
@@ -1854,30 +1994,66 @@ body.dark-theme.mode-capsule .glass-panel {
   <div class="widget-root">
     <div class="glass-panel" id="glassPanel">
 
-            <!-- ================= CAPSULE HORIZONTAL STATUS BAR MODE ================= -->
+      <!-- ================= CAPSULE HORIZONTAL STATUS BAR MODE ================= -->
       <section class="capsule-stage" id="capsuleStage" style="display: none;">
         <div class="capsule-container">
-          <!-- CPU -->
-          <div class="capsule-pill">
-            <span class="cap-label">CPU</span>
-            <span class="cap-val font-mono slot-num" id="capCpuUsage">0%</span>
-            <span class="cap-sub font-mono" id="capCpuTemp">--°</span>
+          <!-- CPU Bubble -->
+          <div class="cap-bubble cap-cpu" data-module="cpu" data-detail="cpu" title="点击查看处理器详情">
+            <div class="cap-bubble-main">
+              <span class="cap-badge-tag cap-badge-cpu">CPU</span>
+              <span class="cap-metric font-mono slot-num" id="capCpuUsage">0%</span>
+              <span class="cap-meta-pill font-mono" id="capCpuTemp">--G</span>
+            </div>
+            <div class="cap-micro-rail">
+              <div class="cap-micro-fill cap-fill-cpu" id="capCpuBar" style="width: 0%;"></div>
+            </div>
           </div>
-          <span class="cap-divider"></span>
 
-          <!-- GPU -->
-          <div class="capsule-pill">
-            <span class="cap-label">GPU</span>
-            <span class="cap-val font-mono slot-num" id="capGpuUsage">0%</span>
-            <span class="cap-sub font-mono" id="capGpuTemp">--°</span>
+          <!-- GPU Bubble -->
+          <div class="cap-bubble cap-gpu" data-module="gpu" data-detail="gpu" title="点击查看显卡核心详情">
+            <div class="cap-bubble-main">
+              <span class="cap-badge-tag cap-badge-gpu">GPU</span>
+              <span class="cap-metric font-mono slot-num" id="capGpuUsage">0%</span>
+              <span class="cap-meta-pill font-mono" id="capGpuTemp">--°</span>
+            </div>
+            <div class="cap-micro-rail">
+              <div class="cap-micro-fill cap-fill-gpu" id="capGpuBar" style="width: 0%;"></div>
+            </div>
           </div>
-          <span class="cap-divider"></span>
 
-          <!-- RAM -->
-          <div class="capsule-pill">
-            <span class="cap-label">RAM</span>
-            <span class="cap-val font-mono slot-num" id="capRamUsage">0%</span>
-            <span class="cap-sub font-mono" id="capRamUsed">--G</span>
+          <!-- RAM Bubble -->
+          <div class="cap-bubble cap-ram" data-module="ram" data-detail="ram" title="点击查看系统内存详情">
+            <div class="cap-bubble-main">
+              <span class="cap-badge-tag cap-badge-ram">RAM</span>
+              <span class="cap-metric font-mono slot-num" id="capRamUsage">0%</span>
+              <span class="cap-meta-pill font-mono" id="capRamUsed">--G</span>
+            </div>
+            <div class="cap-micro-rail">
+              <div class="cap-micro-fill cap-fill-ram" id="capRamBar" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- NET Bubble -->
+          <div class="cap-bubble cap-net" data-module="network" data-detail="network" title="实时网络流速">
+            <div class="cap-bubble-main">
+              <span class="cap-badge-tag cap-badge-net">NET</span>
+              <div class="cap-net-flow font-mono">
+                <span class="cap-flow-down" id="capNetDown">↓0 B/s</span>
+                <span class="cap-flow-up" id="capNetUp">↑0 B/s</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- BATTERY Bubble (Auto-hidden on desktops without battery) -->
+          <div class="cap-bubble cap-battery" data-module="battery" data-detail="battery" id="capBatteryItem" style="display: none;" title="点击查看电源与电池详情">
+            <div class="cap-bubble-main">
+              <span class="cap-badge-tag cap-badge-battery">BAT</span>
+              <span class="cap-metric font-mono slot-num" id="capBatPercent">--%</span>
+              <span class="cap-meta-pill font-mono" id="capBatState">--</span>
+            </div>
+            <div class="cap-micro-rail">
+              <div class="cap-micro-fill cap-fill-battery" id="capBatBar" style="width: 0%;"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -1897,7 +2073,7 @@ body.dark-theme.mode-capsule .glass-panel {
         <div class="module-cards-stack">
 
           <!-- 1. CPU HERO CARD -->
-          <article class="hardware-card" data-detail="cpu" id="cardCpu" title="双击查看处理器详情">
+          <article class="hardware-card" data-detail="cpu" data-module="cpu" id="cardCpu" title="点击查看处理器详情">
             <div class="card-title-row">
               <div class="title-left-group">
                 <span class="module-badge badge-cpu">CPU</span>
@@ -1921,7 +2097,7 @@ body.dark-theme.mode-capsule .glass-panel {
           </article>
 
           <!-- 2. GPU HERO CARD -->
-          <article class="hardware-card" data-detail="gpu" id="cardGpu" title="双击查看图形核心详情">
+          <article class="hardware-card" data-detail="gpu" data-module="gpu" id="cardGpu" title="点击查看图形核心详情">
             <div class="card-title-row">
               <div class="title-left-group">
                 <span class="module-badge badge-gpu">GPU</span>
@@ -1944,7 +2120,7 @@ body.dark-theme.mode-capsule .glass-panel {
           </article>
 
           <!-- 3. RAM HERO CARD -->
-          <article class="hardware-card" data-detail="ram" id="cardRam" title="双击查看物理内存详情">
+          <article class="hardware-card" data-detail="ram" data-module="ram" id="cardRam" title="点击查看物理内存详情">
             <div class="card-title-row">
               <div class="title-left-group">
                 <span class="module-badge badge-ram">RAM</span>
@@ -1967,9 +2143,9 @@ body.dark-theme.mode-capsule .glass-panel {
           </article>
 
           <!-- 4. SECONDARY TIER: DISK & NETWORK ROW (50% / 50%) -->
-          <div class="sub-grid-row">
+          <div class="sub-grid-row" id="subGridRow">
             <!-- 4.1 DISK SUB-CARD -->
-            <article class="hardware-card sub-card" data-detail="disk" id="cardDisk" title="双击查看本地存储详情">
+            <article class="hardware-card sub-card" data-detail="disk" data-module="disk" id="cardDisk" title="点击查看本地存储详情">
               <div class="card-title-row">
                 <span class="module-badge badge-disk">DISK</span>
                 <span class="sub-card-value font-mono" id="ovDiskUsage">0%</span>
@@ -1984,10 +2160,10 @@ body.dark-theme.mode-capsule .glass-panel {
             </article>
 
             <!-- 4.2 NETWORK SUB-CARD -->
-            <article class="hardware-card sub-card" data-detail="net" id="cardNet" title="双击查看网络拓扑详情">
+            <article class="hardware-card sub-card" data-detail="net" data-module="network" id="cardNet" title="点击查看网络拓扑详情">
               <div class="card-title-row">
                 <span class="module-badge badge-net">NET</span>
-                <span class="sub-card-secondary" id="ovNetName">以太网</span>
+                <span class="sub-card-secondary device-name" id="ovNetName">以太网</span>
               </div>
               <div class="net-stream-stack font-mono">
                 <div class="stream-line">
@@ -2006,10 +2182,10 @@ body.dark-theme.mode-capsule .glass-panel {
           </div>
 
           <!-- 5. POWER CARD (AUTO-HIDDEN ON DESKTOPS WITHOUT BATTERY) -->
-          <article class="hardware-card" data-detail="battery" id="cardBattery" style="display: none;" title="双击查看电池与电源详情">
+          <article class="hardware-card" data-detail="battery" data-module="battery" id="cardBattery" style="display: none;" title="点击查看电池与电源详情">
             <div class="card-title-row">
               <div class="title-left-group">
-                <span class="module-title">PWR</span>
+                <span class="module-badge badge-battery">BAT</span>
                 <span class="device-name" id="ovBatStatus">内置电池</span>
               </div>
             </div>

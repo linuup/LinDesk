@@ -14,7 +14,7 @@ inline void paintDesktopRootItemStaticElements(QPainter& painter, const DesktopR
     } else if (data.iconOpacity < 1.0) {
         painter.setOpacity(qMax<qreal>(0.05, data.iconOpacity));
     }
-    QPixmap iconPix = !data.iconPixmap.isNull() ? data.iconPixmap : (!data.iconImage.isNull() ? QPixmap::fromImage(data.iconImage) : QPixmap());
+    const QPixmap& iconPix = data.iconPixmap;
     if (!iconPix.isNull()) {
         QPoint iconPos = data.iconRect.topLeft();
         if (iconPix.width() < data.iconRect.width()) {
@@ -28,7 +28,7 @@ inline void paintDesktopRootItemStaticElements(QPainter& painter, const DesktopR
     if (data.cutMarked || data.iconOpacity < 1.0) {
         painter.setOpacity(1.0);
     }
-    QPixmap arrowPix = !data.shortcutArrowPixmap.isNull() ? data.shortcutArrowPixmap : (!data.shortcutArrowImage.isNull() ? QPixmap::fromImage(data.shortcutArrowImage) : QPixmap());
+    const QPixmap& arrowPix = data.shortcutArrowPixmap;
     if (!arrowPix.isNull()) {
         painter.drawPixmap(data.shortcutArrowRect.topLeft(), arrowPix);
     }

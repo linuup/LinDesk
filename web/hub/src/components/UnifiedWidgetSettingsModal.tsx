@@ -18,12 +18,13 @@ import {
   Settings2
 } from 'lucide-react';
 import { WidgetInfo, WidgetSettingField } from '../types';
+import { ipc } from '../services/ipc';
 
 interface UnifiedWidgetSettingsModalProps {
   widget: WidgetInfo | null;
   isOpen: boolean;
   onClose: () => void;
-  onSaveSettings: (widgetId: string, settings: Record<string, any>) => void;
+  onSaveSettings: (widgetId: string, settings: Record<string, any>, silent?: boolean) => void;
   onRestart?: (widgetId: string) => void;
   onOpenFolder?: (widgetId: string, packagePath: string) => void;
 }
@@ -211,6 +212,7 @@ export const UnifiedWidgetSettingsModal: React.FC<UnifiedWidgetSettingsModalProp
   const [isSaved, setIsSaved] = useState(false);
   const [restarted, setRestarted] = useState(false);
   const lastOpenedWidgetIdRef = useRef<string | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   const isCustomType = Boolean(widget?.settingsUrl);
   const schemaFields = normalizeSchema(widget?.settingsSchema);
@@ -242,22 +244,55 @@ export const UnifiedWidgetSettingsModal: React.FC<UnifiedWidgetSettingsModalProp
     }
   }, [isOpen, widget?.id, hasCustomSettings]);
 
-  // 仅接收来自自定义 iframe 单向派发的保存完成反馈，严禁反向向底座重复触发存储与广播
+  // 接收来自自定义 iframe 的双向配置拉取与保存请求，完成可靠落盘与广播
   useEffect(() => {
     if (!isOpen || !widget) return;
 
     const handleFrameFeedback = (e: MessageEvent) => {
       const data = e.data;
       if (!data || typeof data !== 'object') return;
-      if (data.type === '__lindesk_custom_settings_saved_feedback__') {
-        setIsSaved(true);
-        setTimeout(() => setIsSaved(false), 2500);
+
+      // 1. 自定义设置页面请求加载当前已保存的设置值
+      if (data.type === '__lindesk_get_widget_settings__') {
+        const targetWindow = e.source as WindowProxy | null;
+        if (targetWindow && typeof targetWindow.postMessage === 'function') {
+          targetWindow.postMessage({
+            type: '__lindesk_init_widget_settings__',
+            widgetId: widget.id,
+            settings: widget.settingsValues || formValues || {}
+          }, '*');
+        }
+        return;
+      }
+
+      // 2. 自定义设置页面请求持久化保存设置
+      if (data.type === '__lindesk_save_widget_settings__' || data.type === '__lindesk_custom_settings_saved_feedback__') {
+        const payloadSettings = (data.settings && typeof data.settings === 'object') ? data.settings : formValues;
+        const isSilent = Boolean(data.silent ?? isCustomType);
+        if (payloadSettings && Object.keys(payloadSettings).length > 0) {
+          onSaveSettings(widget.id, payloadSettings, isSilent);
+          setFormValues(payloadSettings);
+        }
+        if (!isCustomType) {
+          setIsSaved(true);
+          setTimeout(() => setIsSaved(false), 2500);
+        }
+
+        // 向来源 iframe 派发保存成功的双向确认
+        const targetWindow = e.source as WindowProxy | null;
+        if (targetWindow && typeof targetWindow.postMessage === 'function') {
+          targetWindow.postMessage({
+            type: '__lindesk_settings_save_success__',
+            widgetId: widget.id,
+            settings: payloadSettings
+          }, '*');
+        }
       }
     };
 
     window.addEventListener('message', handleFrameFeedback);
     return () => window.removeEventListener('message', handleFrameFeedback);
-  }, [isOpen, widget?.id]);
+  }, [isOpen, widget?.id, formValues, onSaveSettings]);
 
   // 锁定底座背景滚动，防止鼠标滚轮穿透滚动 Hub 页面
   useEffect(() => {
@@ -324,23 +359,35 @@ export const UnifiedWidgetSettingsModal: React.FC<UnifiedWidgetSettingsModalProp
     }
   };
 
+  const handleModalHeaderMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target && target.closest('button, a, input, select, textarea, [role="button"]')) {
+      return;
+    }
+    ipc.send('window_drag');
+  };
+
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm p-4 md:p-6 overscroll-contain animate-in fade-in duration-150"
+      className="fixed inset-x-0 top-11 bottom-0 z-[100] flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm p-4 md:p-6 overscroll-contain animate-in fade-in duration-150"
       onClick={onClose}
       onWheel={(e) => e.stopPropagation()}
     >
       <div
         className={`w-[95vw] bg-white dark:bg-[#131927] border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col overscroll-contain animate-in zoom-in-95 duration-150 transition-all ${
           isCustomType
-            ? 'max-w-2xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl h-[86vh] max-h-[920px] min-h-[540px]'
-            : 'max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[86vh] min-h-[460px]'
+            ? 'max-w-2xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl h-full max-h-[880px] min-h-[480px]'
+            : 'max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-full min-h-[420px]'
         }`}
         onClick={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
       >
         {/* 顶部标题栏 */}
-        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-[#0f1422] flex items-center justify-between gap-3 shrink-0">
+        <div
+          className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-[#0f1422] flex items-center justify-between gap-3 shrink-0 select-none"
+          onMouseDown={handleModalHeaderMouseDown}
+        >
           <div className="flex items-center gap-3 min-w-0">
             <ModalWidgetIcon widget={widget} />
             <div className="min-w-0">
@@ -408,9 +455,20 @@ export const UnifiedWidgetSettingsModal: React.FC<UnifiedWidgetSettingsModalProp
             >
               <div className="flex-1 w-full rounded-xl border border-slate-200/80 dark:border-slate-800/80 overflow-hidden bg-slate-50 dark:bg-[#0c101b] shadow-inner flex flex-col">
                 <iframe
+                  ref={iframeRef}
                   src={widget.settingsUrl}
                   title={`${widget.name} 自定义配置面板`}
                   className="w-full h-full flex-1 border-0 block"
+                  onLoad={() => {
+                    if (iframeRef.current && iframeRef.current.contentWindow) {
+                      const payload = widget.settingsValues || formValues || {};
+                      iframeRef.current.contentWindow.postMessage({
+                        type: '__lindesk_init_widget_settings__',
+                        widgetId: widget.id,
+                        settings: payload
+                      }, '*');
+                    }
+                  }}
                 />
               </div>
             </div>

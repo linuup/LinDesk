@@ -12,13 +12,17 @@
 #include "services/AppPaths.h"
 #include "services/CrashHandler.h"
 #include "services/DpiCoordinateHelper.h"
+#include "services/power/WallpaperPowerStateManager.h"
 #include <QCoreApplication>
 #include <QFutureWatcher>
 #include <QImageReader>
+#include <QFileInfo>
+#include <QThreadPool>
 #include <QtMath>
 #include <QSettings>
 #include <QAction>
 #include <QMenu>
+#include <QFontDatabase>
 #include <QWindow>
 #include <QProcess>
 #include <QDebug>
@@ -121,10 +125,77 @@ void recordCurrentProcessTrayHwnd(const QString& configPath)
     }
 }
 
+QIcon createFluentTrayMenuIcon(char16_t glyphCode, const QColor& color = QColor("#1b1b1b"))
+{
+    static bool s_fontLoaded = false;
+    if (!s_fontLoaded) {
+        s_fontLoaded = true;
+        QFontDatabase::addApplicationFont(QStringLiteral(":/Assets/Segoe Fluent Icons.ttf"));
+    }
+
+    QIcon icon;
+    for (int px : { 16, 20, 24, 32 }) {
+        QPixmap pix(px, px);
+        pix.fill(Qt::transparent);
+        QPainter p(&pix);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+        QFont font(QStringLiteral("Segoe Fluent Icons"));
+        font.setPixelSize(qMax(12, qRound(px * 0.82)));
+        p.setFont(font);
+        p.setPen(color);
+        p.drawText(QRect(0, 0, px, px), Qt::AlignCenter, QString(QChar(glyphCode)));
+        icon.addPixmap(pix);
+    }
+    return icon;
+}
+
+struct WallpaperLoadResult {
+    QString path;
+    qint64 mtime = 0;
+    qint64 fileSize = -1;
+    bool unchanged = false;
+    QImage fittedImage;
+};
+
+// Pure QImage aspect-fill crop & scale (thread-safe, avoids main-thread scaling)
+QImage buildFittedWallpaperImage(const QImage& source, const QSize& targetPhysicalSize)
+{
+    if (source.isNull() || !targetPhysicalSize.isValid() || targetPhysicalSize.isEmpty()) {
+        return QImage();
+    }
+
+    if (source.size() == QSize(1, 1)) {
+        QImage fitted(targetPhysicalSize, QImage::Format_RGB32);
+        fitted.fill(source.pixelColor(0, 0));
+        return fitted;
+    }
+
+    const QSize srcSize = source.size();
+    const double scale = qMax(double(targetPhysicalSize.width()) / srcSize.width(),
+                              double(targetPhysicalSize.height()) / srcSize.height());
+    const int cropW = qBound(1, qRound(targetPhysicalSize.width() / scale), srcSize.width());
+    const int cropH = qBound(1, qRound(targetPhysicalSize.height() / scale), srcSize.height());
+    const QRect cropRect((srcSize.width() - cropW) / 2,
+                         (srcSize.height() - cropH) / 2,
+                         cropW,
+                         cropH);
+
+    QImage cropped = (cropRect == source.rect()) ? source : source.copy(cropRect);
+    if (cropped.size() != targetPhysicalSize) {
+        cropped = cropped.scaled(targetPhysicalSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
+    if (cropped.format() != QImage::Format_RGB32 && cropped.format() != QImage::Format_ARGB32_Premultiplied) {
+        cropped = cropped.convertToFormat(QImage::Format_RGB32);
+    }
+    return cropped;
+}
+
 // 解码壁纸：若原图大于目标尺寸，解码阶段直接缩到"刚好覆盖目标"的大小，避免先解出整张原图（如 4K 约 33MB）造成内存峰值。
 QImage loadWallpaperImageScaled(const QString& path, const QSize& targetSize)
 {
     QImageReader reader(path);
+    reader.setDecideFormatFromContent(true);
     if (targetSize.isValid()) {
         const QSize original = reader.size();
         if (original.isValid() && !original.isEmpty()
@@ -224,6 +295,21 @@ QRect nativeDesktopWindowRect(HWND hwnd)
     return QRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
 }
 
+QRect virtualDesktopGeometry()
+{
+    QRect virtualRect;
+    const auto screens = QGuiApplication::screens();
+    for (QScreen* s : screens) {
+        if (s) {
+            virtualRect = virtualRect.united(s->geometry());
+        }
+    }
+    if (virtualRect.isEmpty() && QGuiApplication::primaryScreen()) {
+        virtualRect = QGuiApplication::primaryScreen()->geometry();
+    }
+    return virtualRect.isValid() ? virtualRect : QRect(0, 0, 1920, 1080);
+}
+
 void logDesktopDpiTrace(const char* source, QWidget* widget, const QRect& suggestedNativeRect = QRect())
 {
     QScreen* screen = widget ? widget->screen() : nullptr;
@@ -269,7 +355,7 @@ LinDesktop::LinDesktop(QWidget* parent)
 
     setWindowTitle(tr("LinDesk"));
     setObjectName("LinDesk");
-    setGeometry(QApplication::primaryScreen()->geometry());
+    setGeometry(virtualDesktopGeometry());
     setFocusPolicy(Qt::StrongFocus);
     initializeTrayIcon();
 
@@ -316,7 +402,7 @@ LinDesktop::LinDesktop(QWidget* parent)
 
     m_wallpaperLoadTimer = new QTimer(this);
     m_wallpaperLoadTimer->setSingleShot(true);
-    m_wallpaperLoadTimer->setInterval(500);
+    m_wallpaperLoadTimer->setInterval(180);
     connect(m_wallpaperLoadTimer, &QTimer::timeout, this, &LinDesktop::loadBackImage);
     QTimer::singleShot(800, this, &LinDesktop::checkFirstLaunchPrompt);
     QTimer::singleShot(0, this, [this]() {
@@ -408,8 +494,12 @@ void LinDesktop::setShowDefaultWallpaper(bool show)
         m_prevBackImagePixmap = QPixmap();
         m_prevScaledBackImagePixmap = QPixmap();
         m_currentWallpaperPath.clear();
+        m_currentWallpaperMtime = 0;
+        m_currentWallpaperSize = -1;
         m_pendingWallpaperPath.clear();
         m_fallbackWallpaperPath.clear();
+        ++m_wallpaperLoadRequestId;
+        ++m_blurWallpaperRequestId;
         update();
     }
 }
@@ -442,21 +532,13 @@ void LinDesktop::loadBackImageInternal(bool sync)
         m_prevBackImagePixmap = QPixmap();
         m_prevScaledBackImagePixmap = QPixmap();
         m_currentWallpaperPath.clear();
+        m_currentWallpaperMtime = 0;
+        m_currentWallpaperSize = -1;
         m_pendingWallpaperPath.clear();
         m_fallbackWallpaperPath.clear();
+        ++m_wallpaperLoadRequestId;
+        ++m_blurWallpaperRequestId;
         update();
-        return;
-    }
-
-    const QString path = SysInfoUtil::GetRobustWallpaperPath();
-    qDebug() << "[LinDesktop] Loading wallpaper from:" << path << (sync ? "(sync cold start)" : "(async)");
-
-    if (path.isEmpty()) {
-        applyFallbackWallpaper(QString(), QStringLiteral("wallpaper path is empty"));
-        return;
-    }
-
-    if (path == m_pendingWallpaperPath) {
         return;
     }
 
@@ -465,58 +547,105 @@ void LinDesktop::loadBackImageInternal(bool sync)
         ? size()
         : (QApplication::primaryScreen() ? QApplication::primaryScreen()->geometry().size() : QSize(1920, 1080));
     const QSize wallpaperTargetSize(qMax(1, qRound(logicalWallpaperSize.width() * dpr)),
-                                   qMax(1, qRound(logicalWallpaperSize.height() * dpr)));
+                                    qMax(1, qRound(logicalWallpaperSize.height() * dpr)));
 
     if (sync) {
+        const QString path = SysInfoUtil::GetRobustWallpaperPath();
+        qDebug() << "[LinDesktop] Loading wallpaper from:" << path << "(sync cold start)";
         m_pendingWallpaperPath.clear();
+        if (path.isEmpty()) {
+            applyFallbackWallpaper(QString(), QStringLiteral("wallpaper path is empty"));
+            return;
+        }
+        const QFileInfo fi(path);
+        const qint64 mtime = fi.exists() ? fi.lastModified().toMSecsSinceEpoch() : 0;
+        const qint64 fileSize = fi.exists() ? fi.size() : -1;
         const QImage image = loadWallpaperImageScaled(path, wallpaperTargetSize);
-        if (image.isNull()) {
+        const QImage fitted = buildFittedWallpaperImage(image, wallpaperTargetSize);
+        if (fitted.isNull()) {
             applyFallbackWallpaper(path, QStringLiteral("failed to decode wallpaper"));
         } else {
-            applyLoadedWallpaper(path, image);
+            applyFittedWallpaper(path, mtime, fileSize, fitted, dpr);
         }
         return;
     }
 
-    m_pendingWallpaperPath = path;
     const quint64 requestId = ++m_wallpaperLoadRequestId;
-    auto* watcher = new QFutureWatcher<QImage>(this);
-    connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, requestId, path]() {
-        const QImage image = watcher->result();
+    const QString currentPath = m_currentWallpaperPath;
+    const qint64 currentMtime = m_currentWallpaperMtime;
+    const qint64 currentSize = m_currentWallpaperSize;
+    const bool hasCurrentPixmap = !m_scaledBackImagePixmap.isNull();
+
+    auto* watcher = new QFutureWatcher<WallpaperLoadResult>(this);
+    connect(watcher, &QFutureWatcher<WallpaperLoadResult>::finished, this, [this, watcher, requestId, dpr]() {
+        const WallpaperLoadResult result = watcher->result();
         watcher->deleteLater();
 
-        if (requestId != m_wallpaperLoadRequestId) {
+        if (requestId != m_wallpaperLoadRequestId || !showDefaultWallpaper()) {
             return;
         }
 
         m_pendingWallpaperPath.clear();
-        if (image.isNull()) {
-            applyFallbackWallpaper(path, QStringLiteral("failed to decode wallpaper"));
+        if (result.unchanged) {
+            return;
+        }
+        if (result.path.isEmpty()) {
+            applyFallbackWallpaper(QString(), QStringLiteral("wallpaper path is empty"));
+            return;
+        }
+        if (result.fittedImage.isNull()) {
+            applyFallbackWallpaper(result.path, QStringLiteral("failed to decode wallpaper"));
             return;
         }
 
-        applyLoadedWallpaper(path, image);
+        applyFittedWallpaper(result.path, result.mtime, result.fileSize, result.fittedImage, dpr);
     });
-    watcher->setFuture(QtConcurrent::run([path, wallpaperTargetSize]() {
-        return loadWallpaperImageScaled(path, wallpaperTargetSize);
+    watcher->setFuture(QtConcurrent::run([wallpaperTargetSize, currentPath, currentMtime, currentSize, hasCurrentPixmap]() -> WallpaperLoadResult {
+        WallpaperLoadResult res;
+        res.path = SysInfoUtil::GetRobustWallpaperPath();
+        if (res.path.isEmpty()) {
+            return res;
+        }
+        const QFileInfo fi(res.path);
+        res.mtime = fi.exists() ? fi.lastModified().toMSecsSinceEpoch() : 0;
+        res.fileSize = fi.exists() ? fi.size() : -1;
+
+        if (hasCurrentPixmap &&
+            res.path == currentPath &&
+            res.mtime == currentMtime &&
+            res.fileSize == currentSize) {
+            res.unchanged = true;
+            return res;
+        }
+
+        const QImage decoded = loadWallpaperImageScaled(res.path, wallpaperTargetSize);
+        res.fittedImage = buildFittedWallpaperImage(decoded, wallpaperTargetSize);
+        return res;
     }));
 }
 
-void LinDesktop::applyLoadedWallpaper(const QString& path, const QImage& image)
+void LinDesktop::applyFittedWallpaper(const QString& path, qint64 mtime, qint64 fileSize, const QImage& fittedImage, qreal dpr)
 {
-    if (image.isNull()) {
+    if (fittedImage.isNull()) {
         return;
     }
 
     m_currentWallpaperPath = path;
+    m_currentWallpaperMtime = mtime;
+    m_currentWallpaperSize = fileSize;
     m_fallbackWallpaperPath.clear();
 
     if (!m_scaledBackImagePixmap.isNull()) {
         m_prevScaledBackImagePixmap = m_scaledBackImagePixmap;
     }
 
-    m_backImagePixmap = QPixmap::fromImage(image);
-    rebuildScaledWallpaperPixmaps();
+    QPixmap fittedPixmap = QPixmap::fromImage(fittedImage);
+    if (dpr > 1.0) {
+        fittedPixmap.setDevicePixelRatio(dpr);
+    }
+    m_scaledBackImagePixmap = fittedPixmap;
+    m_backImagePixmap = QPixmap();
+    m_prevBackImagePixmap = QPixmap();
 
     if (!m_prevScaledBackImagePixmap.isNull()) {
         m_transitionAnimation->stop();
@@ -527,6 +656,30 @@ void LinDesktop::applyLoadedWallpaper(const QString& path, const QImage& image)
         m_transitionOpacity = 1.0f;
         update();
     }
+
+    // Rebuild blurred box backdrop asynchronously so frame 0 of crossfade is never blocked
+    rebuildBlurredWallpaperPixmap();
+}
+
+void LinDesktop::applyLoadedWallpaper(const QString& path, const QImage& image)
+{
+    if (image.isNull()) {
+        return;
+    }
+
+    const qreal dpr = qMax<qreal>(1.0, devicePixelRatioF());
+    const QSize targetLogicalSize = size().isValid() && !size().isEmpty()
+        ? size()
+        : image.size();
+    const QSize targetPhysicalSize(qMax(1, qRound(targetLogicalSize.width() * dpr)),
+                                   qMax(1, qRound(targetLogicalSize.height() * dpr)));
+    const QImage fitted = buildFittedWallpaperImage(image, targetPhysicalSize);
+    const QFileInfo fi(path);
+    applyFittedWallpaper(path,
+                         fi.exists() ? fi.lastModified().toMSecsSinceEpoch() : 0,
+                         fi.exists() ? fi.size() : -1,
+                         fitted,
+                         dpr);
 }
 
 void LinDesktop::applyFallbackWallpaper(const QString& path, const QString& reason)
@@ -634,27 +787,77 @@ void LinDesktop::rebuildScaledWallpaperPixmaps()
 void LinDesktop::rebuildBlurredWallpaperPixmap()
 {
     if (m_scaledBackImagePixmap.isNull()) {
+        ++m_blurWallpaperRequestId;
         m_blurredWallpaperPixmap = QPixmap();
         return;
     }
 
-    QPixmap composite = m_scaledBackImagePixmap.copy();
-    if (listView) {
-        QPainter painter(&composite);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-        painter.setRenderHint(QPainter::TextAntialiasing, true);
-        listView->paintDesktopIconsTo(painter);
-    }
-
-    m_blurredWallpaperPixmap = buildAcrylicWallpaperBase(composite);
+    // Skip blur computation completely when no visible glass LinBox exists
+    bool hasVisibleGlassBox = false;
     if (BoxManager* bm = BoxManager::instance()) {
         for (const auto& boxPtr : bm->allBoxes()) {
             if (LinBox* box = boxPtr.data()) {
-                box->update();
+                if (box->isVisible() && box->glassEffect()) {
+                    hasVisibleGlassBox = true;
+                    break;
+                }
             }
         }
     }
+    if (!hasVisibleGlassBox) {
+        ++m_blurWallpaperRequestId;
+        m_blurredWallpaperPixmap = QPixmap();
+        return;
+    }
+
+    const QSize physSize = m_scaledBackImagePixmap.size();
+    const qreal dpr = qMax<qreal>(1.0, m_scaledBackImagePixmap.devicePixelRatio());
+    constexpr int kDownsample = 4;
+    const QSize downSize(qMax(1, physSize.width() / kDownsample),
+                         qMax(1, physSize.height() / kDownsample));
+
+    // Render directly into a 1/4-scale QImage (< 1ms on main thread)
+    QImage downComposite(downSize, QImage::Format_ARGB32_Premultiplied);
+    downComposite.fill(Qt::transparent);
+    {
+        QPainter painter(&downComposite);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.drawPixmap(QRect(QPoint(0, 0), downSize), m_scaledBackImagePixmap);
+        if (listView && width() > 0 && height() > 0) {
+            painter.save();
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setRenderHint(QPainter::TextAntialiasing, true);
+            painter.scale(static_cast<qreal>(downSize.width()) / width(),
+                          static_cast<qreal>(downSize.height()) / height());
+            listView->paintDesktopIconsTo(painter);
+            painter.restore();
+        }
+    }
+
+    const quint64 blurReqId = ++m_blurWallpaperRequestId;
+    QPointer<LinDesktop> self(this);
+    QThreadPool::globalInstance()->start([self, downComposite, downSize, blurReqId]() {
+        // Keep the blurred backdrop at 1/4 resolution (~94% memory reduction) and skip baking noise
+        const QImage blurredImg = buildAcrylicWallpaperFromDownsampled(downComposite, downSize, 1.0, false);
+        if (!self || blurredImg.isNull()) {
+            return;
+        }
+        QMetaObject::invokeMethod(self, [self, blurredImg, blurReqId]() {
+            if (!self || self->m_blurWallpaperRequestId != blurReqId) {
+                return;
+            }
+            self->m_blurredWallpaperPixmap = QPixmap::fromImage(blurredImg);
+            if (BoxManager* bm = BoxManager::instance()) {
+                for (const auto& boxPtr : bm->allBoxes()) {
+                    if (LinBox* box = boxPtr.data()) {
+                        if (box->isVisible() && box->glassEffect()) {
+                            box->update();
+                        }
+                    }
+                }
+            }
+        }, Qt::QueuedConnection);
+    });
 }
 
 void LinDesktop::requestHoverEffect()
@@ -707,7 +910,7 @@ void LinDesktop::handleDpiOrScreenMetricsChanged()
     }
 
     const QRect targetGeometry = m_isEmbedded
-        ? activeScreen->geometry()
+        ? virtualDesktopGeometry()
         : geometry();
 
     if (m_isEmbedded && geometry() != targetGeometry) {
@@ -795,9 +998,7 @@ void LinDesktop::initializeTrayIcon()
         return;
     }
     if (m_trayIcon) {
-        if (!m_trayIcon->isVisible()) {
-            m_trayIcon->show();
-        }
+        syncTrayIconVisibility();
         return;
     }
 
@@ -815,48 +1016,112 @@ void LinDesktop::initializeTrayIcon()
     m_trayMenu->setStyleSheet(
         "QMenu {"
         " background: #ffffff;"
-        " color: #1f2937;"
-        " border: 1px solid rgba(0, 0, 0, 0.12);"
-        " padding: 6px 0px;"
+        " color: #1b1b1b;"
+        " border: 1px solid #e5e5e5;"
+        " padding: 6px 4px;"
         " }"
         "QMenu::item {"
-        " padding: 8px 18px;"
+        " padding: 7px 16px 7px 12px;"
+        " margin: 1px 4px;"
+        " border-radius: 5px;"
+        " font-size: 13px;"
         " background: transparent;"
+        " color: #1b1b1b;"
         " }"
         "QMenu::item:selected {"
-        " background: #e8f3ff;"
-        " color: #0f172a;"
+        " background: rgba(0, 0, 0, 0.06);"
+        " color: #1b1b1b;"
+        " }"
+        "QMenu::item:disabled {"
+        " color: #9e9e9e;"
+        " }"
+        "QMenu::icon {"
+        " padding-left: 6px;"
         " }"
         "QMenu::separator {"
         " height: 1px;"
-        " margin: 4px 10px;"
-        " background: rgba(0, 0, 0, 0.08);"
+        " margin: 5px 10px;"
+        " background: #ebebeb;"
         " }"
     );
-    QAction* settingsAction = m_trayMenu->addAction(tr("Open Settings"));
-    QAction* desktopSettingsAction = m_trayMenu->addAction(tr("Desktop Settings"));
+
+    m_showAction = m_trayMenu->addAction(createFluentTrayMenuIcon(0xE777, QColor("#0067c0")), tr("Restore Desktop Layer"));
+    m_refreshAction = m_trayMenu->addAction(createFluentTrayMenuIcon(0xE72C, QColor("#1b1b1b")), tr("Refresh Desktop"));
     m_trayMenu->addSeparator();
-    m_showAction = m_trayMenu->addAction(tr("Restore Desktop"));
+
+    m_newBoxAction = m_trayMenu->addAction(createFluentTrayMenuIcon(0xE710, QColor("#1b1b1b")), tr("New Box"));
+    m_organizeAction = m_trayMenu->addAction(createFluentTrayMenuIcon(0xE8EC, QColor("#1b1b1b")), tr("Organize Desktop"));
     m_trayMenu->addSeparator();
-    m_exitAction = m_trayMenu->addAction(tr("Exit"));
+
+    QIcon studioIcon(QStringLiteral(":/Assets/hub_icon.png"));
+    if (studioIcon.isNull()) {
+        studioIcon = createFluentTrayMenuIcon(0xE790, QColor("#0067c0"));
+    }
+    m_studioAction = m_trayMenu->addAction(studioIcon, tr("LinDesk Hub"));
+    m_settingsAction = m_trayMenu->addAction(createFluentTrayMenuIcon(0xE713, QColor("#1b1b1b")), tr("Open Settings"));
+    m_trayMenu->addSeparator();
+
+    m_hideTrayAction = m_trayMenu->addAction(createFluentTrayMenuIcon(0xED1A, QColor("#5c5c5c")), tr("Hide Tray Icon"));
+    m_restartAction = m_trayMenu->addAction(createFluentTrayMenuIcon(0xE777, QColor("#1b1b1b")), tr("Restart LinDesk"));
+    m_exitAction = m_trayMenu->addAction(createFluentTrayMenuIcon(0xE7E8, QColor("#c42b1c")), tr("Exit"));
     m_trayIcon->setContextMenu(m_trayMenu);
 
-    connect(settingsAction, &QAction::triggered, this, [this]() {
-        if (listView) listView->showSettings(nullptr);
-    });
-    connect(desktopSettingsAction, &QAction::triggered, this, [this]() {
+    connect(m_trayMenu, &QMenu::aboutToShow, this, &LinDesktop::updateTrayMenuState);
+
+    connect(m_showAction, &QAction::triggered, this, [this]() {
+        restoreFromTray();
         if (listView) {
-            listView->showSettings(nullptr);
-            if (SettingUI* settingsUI = listView->settingsWindow()) {
-                settingsUI->switchToPage(2);
-            }
+            listView->showTransientTip(tr("Desktop layer restored and refreshed."), 2400);
         }
     });
-    connect(m_showAction, &QAction::triggered, this, &LinDesktop::restoreFromTray);
+    connect(m_refreshAction, &QAction::triggered, this, [this]() {
+        if (listView) {
+            listView->onMenuRefresh();
+        }
+        forceDesktopRepaint();
+    });
+    connect(m_newBoxAction, &QAction::triggered, this, [this]() {
+        selfHealAndRestoreDesktop();
+        if (listView) {
+            listView->onMenuCreateBox();
+        }
+    });
+    connect(m_organizeAction, &QAction::triggered, this, [this]() {
+        selfHealAndRestoreDesktop();
+        if (listView) {
+            listView->onMenuOrganizeDesktop();
+        }
+    });
+    connect(m_studioAction, &QAction::triggered, this, []() {
+        LinHub::WallpaperStudioWindow::showStudio();
+    });
+    connect(m_settingsAction, &QAction::triggered, this, [this]() {
+        if (listView) {
+            listView->showSettings(nullptr);
+        }
+    });
+    connect(m_hideTrayAction, &QAction::triggered, this, [this]() {
+        m_trayEmergencyVisible = false;
+        setTrayIconEnabled(false);
+        if (listView) {
+            listView->showTransientTip(tr("Tray icon hidden. You can re-enable it in Settings > General."), 3200);
+        }
+    });
+    connect(m_restartAction, &QAction::triggered, this, []() {
+        LinDesktop::relaunchApplication();
+    });
     connect(m_exitAction, &QAction::triggered, this, &LinDesktop::exitFromTray);
+
     connect(m_trayIcon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
-            if (listView) listView->showSettings(nullptr);
+            if (m_hasDesktopHostConflict || m_hasDesktopLayerAnomaly) {
+                restoreFromTray();
+                if (listView) {
+                    listView->showTransientTip(tr("Desktop layer restored and refreshed."), 2400);
+                }
+            } else if (listView) {
+                listView->showSettings(nullptr);
+            }
         }
     });
 
@@ -864,8 +1129,62 @@ void LinDesktop::initializeTrayIcon()
         connect(app, &QCoreApplication::aboutToQuit, this, &LinDesktop::cleanupTrayIcon, Qt::UniqueConnection);
     }
 
-    m_trayIcon->show();
-    recordCurrentProcessTrayHwnd(m_configPath);
+    syncTrayIconVisibility();
+}
+
+void LinDesktop::updateTrayMenuState()
+{
+    const bool hasAnomaly = m_hasDesktopHostConflict || m_hasDesktopLayerAnomaly;
+    if (m_showAction) {
+        if (hasAnomaly) {
+            m_showAction->setIcon(createFluentTrayMenuIcon(0xE7BA, QColor("#d83b01")));
+            m_showAction->setText(tr("Layer Anomaly · Repair Now"));
+        } else {
+            m_showAction->setIcon(createFluentTrayMenuIcon(0xE777, QColor("#0067c0")));
+            m_showAction->setText(tr("Restore Desktop Layer"));
+        }
+    }
+
+    if (m_refreshAction) m_refreshAction->setText(tr("Refresh Desktop"));
+    if (m_newBoxAction) m_newBoxAction->setText(tr("New Box"));
+    if (m_organizeAction) m_organizeAction->setText(tr("Organize Desktop"));
+    if (m_studioAction) m_studioAction->setText(tr("LinDesk Hub"));
+    if (m_settingsAction) m_settingsAction->setText(tr("Open Settings"));
+    if (m_hideTrayAction) m_hideTrayAction->setText(tr("Hide Tray Icon"));
+    if (m_restartAction) m_restartAction->setText(tr("Restart LinDesk"));
+    if (m_exitAction) m_exitAction->setText(tr("Exit"));
+
+    if (m_trayIcon) {
+        if (hasAnomaly) {
+            m_trayIcon->setToolTip(tr("LinDesk - Desktop layer anomaly detected. Click to repair."));
+        } else {
+            m_trayIcon->setToolTip(tr("LinDesk"));
+        }
+    }
+}
+
+void LinDesktop::syncTrayIconVisibility()
+{
+    if (m_isQuittingFromTray || !QSystemTrayIcon::isSystemTrayAvailable()) {
+        return;
+    }
+
+    const bool wantVisible = shouldShowTrayIcon() || m_trayEmergencyVisible || m_hasDesktopHostConflict || m_hasDesktopLayerAnomaly;
+    if (wantVisible) {
+        if (!m_trayIcon) {
+            initializeTrayIcon();
+            return;
+        }
+        updateTrayMenuState();
+        if (!m_trayIcon->isVisible()) {
+            m_trayIcon->show();
+            recordCurrentProcessTrayHwnd(m_configPath);
+        }
+    } else {
+        if (m_trayIcon && m_trayIcon->isVisible()) {
+            m_trayIcon->hide();
+        }
+    }
 }
 
 void LinDesktop::cleanupTrayIcon()
@@ -886,6 +1205,11 @@ void LinDesktop::cleanupTrayIcon()
         }
     }
     CrashHandler::registerTrayWindow(nullptr);
+}
+
+LinDesktop* LinDesktop::primaryInstance()
+{
+    return g_primaryDesktopInstance.data();
 }
 
 bool LinDesktop::relaunchApplication()
@@ -915,16 +1239,54 @@ bool LinDesktop::relaunchApplication()
 
 bool LinDesktop::shouldMinimizeToTray() const
 {
+    return shouldShowTrayIcon();
+}
+
+bool LinDesktop::shouldShowTrayIcon() const
+{
     QSettings settings(m_configPath, QSettings::IniFormat);
+    if (settings.contains("General/ShowTrayIcon")) {
+        return settings.value("General/ShowTrayIcon", true).toBool();
+    }
     return settings.value("General/MinimizeToTray", true).toBool();
+}
+
+void LinDesktop::setTrayIconEnabled(bool enabled)
+{
+    QSettings settings(m_configPath, QSettings::IniFormat);
+    settings.setValue("General/ShowTrayIcon", enabled);
+    settings.setValue("General/MinimizeToTray", enabled);
+    settings.sync();
+
+    if (!enabled && !m_hasDesktopHostConflict && !m_hasDesktopLayerAnomaly) {
+        m_trayEmergencyVisible = false;
+    }
+    syncTrayIconVisibility();
+    emit trayIconPreferenceChanged(enabled);
 }
 
 void LinDesktop::restoreFromTray()
 {
     selfHealAndRestoreDesktop();
-    if (m_trayIcon && !m_trayIcon->isVisible()) {
-        m_trayIcon->show();
+    if (listView) {
+        listView->syncLinWidgetLayer();
     }
+
+    QString obscureReason;
+    if (!m_hasDesktopHostConflict && !checkDesktopLayerObscured(&obscureReason)) {
+        m_hasDesktopLayerAnomaly = false;
+        m_layerAnomalyDialogShown = false;
+        m_autoLayerHealAttempts = 0;
+        if (!shouldShowTrayIcon()) {
+            QTimer::singleShot(1200, this, [this]() {
+                if (!m_hasDesktopHostConflict && !m_hasDesktopLayerAnomaly && !shouldShowTrayIcon()) {
+                    m_trayEmergencyVisible = false;
+                    syncTrayIconVisibility();
+                }
+            });
+        }
+    }
+    updateTrayMenuState();
 }
 
 void LinDesktop::exitFromTray()
@@ -941,10 +1303,12 @@ void LinDesktop::embedToDesktop()
         logDesktopDpiTrace("embedBefore", this);
         setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
         setAttribute(Qt::WA_TranslucentBackground, false);
-        setGeometry(QApplication::primaryScreen()->geometry());
+        const QRect vRect = virtualDesktopGeometry();
+        setGeometry(vRect);
         
         HWND hostWindow = (HWND)this->winId();
         SetParent(hostWindow, hwnd);
+        SetWindowPos(hostWindow, HWND_TOP, vRect.x(), vRect.y(), vRect.width(), vRect.height(), SWP_NOACTIVATE | SWP_SHOWWINDOW);
 
         // Strip WS_EX_LAYERED to prevent child window rendering issues in Qt
         LONG_PTR exStyle = GetWindowLongPtr(hostWindow, GWL_EXSTYLE);
@@ -991,10 +1355,22 @@ void LinDesktop::startDesktopHostWindowMonitor()
     }
 
     rescanDesktopHostChildren();
+
+    if (!m_layerHealthTimer) {
+        m_layerHealthTimer = new QTimer(this);
+        m_layerHealthTimer->setInterval(2500);
+        connect(m_layerHealthTimer, &QTimer::timeout, this, [this]() {
+            evaluateDesktopLayerHealth();
+        });
+    }
+    m_layerHealthTimer->start();
 }
 
 void LinDesktop::stopDesktopHostWindowMonitor()
 {
+    if (m_layerHealthTimer) {
+        m_layerHealthTimer->stop();
+    }
     for (HWINEVENTHOOK hook : m_desktopHostWindowEventHooks) {
         if (hook) {
             UnhookWinEvent(hook);
@@ -1072,26 +1448,212 @@ void LinDesktop::rescanDesktopHostChildren()
 {
     HWND conflictHwnd = findThirdPartyDesktopHostChild();
     const bool hasConflict = conflictHwnd != nullptr;
-    if (m_hasDesktopHostConflict == hasConflict && m_desktopHostConflictHwnd == conflictHwnd) {
-        return;
-    }
+    const bool conflictChanged = (m_hasDesktopHostConflict != hasConflict || m_desktopHostConflictHwnd != conflictHwnd);
 
     const bool hadConflict = m_hasDesktopHostConflict;
     m_hasDesktopHostConflict = hasConflict;
     m_desktopHostConflictHwnd = conflictHwnd;
 
-    if (hasConflict) {
-        qWarning() << "[LinDesktopHostMonitor] third-party window under desktop host"
-                   << "hwnd=" << conflictHwnd
-                   << "class=" << windowClassName(conflictHwnd);
-        showDesktopHostConflictDialog(conflictHwnd);
-    } else {
-        m_desktopHostConflictDialogShown = false;
-        qWarning() << "[LinDesktopHostMonitor] desktop host conflict cleared";
-        if (hadConflict) {
-            repairDesktopHostPresentation();
+    if (conflictChanged) {
+        if (hasConflict) {
+            qWarning() << "[LinDesktopHostMonitor] third-party window under desktop host"
+                       << "hwnd=" << conflictHwnd
+                       << "class=" << windowClassName(conflictHwnd);
+            m_trayEmergencyVisible = true;
+            syncTrayIconVisibility();
+            showDesktopHostConflictDialog(conflictHwnd);
+        } else {
+            m_desktopHostConflictDialogShown = false;
+            qWarning() << "[LinDesktopHostMonitor] desktop host conflict cleared";
+            if (hadConflict) {
+                repairDesktopHostPresentation();
+            }
         }
     }
+
+    evaluateDesktopLayerHealth();
+}
+
+bool LinDesktop::checkDesktopLayerObscured(QString* reasonOut) const
+{
+    HWND selfHwnd = reinterpret_cast<HWND>(const_cast<LinDesktop*>(this)->winId());
+    if (!selfHwnd || !IsWindow(selfHwnd)) {
+        return false;
+    }
+
+    if (!m_isEmbedded || !isVisible() || isMinimized() || !IsWindowVisible(selfHwnd)) {
+        if (reasonOut) {
+            *reasonOut = tr("The LinDesk desktop host window is currently hidden or minimized.");
+        }
+        return true;
+    }
+
+    // Qt::Tool | Qt::FramelessWindowHint 为 WS_POPUP 窗口，GetParent 会返回 NULL，必须使用 GetAncestor(GA_PARENT) 获取真实父窗口
+    HWND parentHwnd = GetAncestor(selfHwnd, GA_PARENT);
+    if (!parentHwnd || !IsWindow(parentHwnd) || parentHwnd == GetDesktopWindow()) {
+        if (reasonOut) {
+            *reasonOut = tr("The desktop parent container was detached or recreated by Windows Explorer.");
+        }
+        return true;
+    }
+
+    const QString parentClass = windowClassName(parentHwnd);
+    const bool validParent = isDesktopHostWindow(parentHwnd) ||
+        parentClass.compare(QStringLiteral("SHELLDLL_DefView"), Qt::CaseInsensitive) == 0;
+    if (!validParent) {
+        if (reasonOut) {
+            *reasonOut = tr("The desktop parent container changed unexpectedly (%1).").arg(parentClass);
+        }
+        return true;
+    }
+
+    // 检查同一桌面宿主父窗口下，是否有可见的原生桌面视图或第三方全屏层跑到了 LinDesktop 的 Z-Order 上方
+    for (HWND prev = GetWindow(selfHwnd, GW_HWNDPREV); prev != nullptr; prev = GetWindow(prev, GW_HWNDPREV)) {
+        if (!IsWindowVisible(prev) || isOwnLinWidgetRuntimeWindowOrDescendant(prev)) {
+            continue;
+        }
+        RECT rc = {};
+        if (!GetWindowRect(prev, &rc) || IsRectEmpty(&rc)) {
+            continue;
+        }
+        const QString siblingClass = windowClassName(prev);
+        if (siblingClass.compare(QStringLiteral("SHELLDLL_DefView"), Qt::CaseInsensitive) == 0 ||
+            siblingClass.compare(QStringLiteral("SysListView32"), Qt::CaseInsensitive) == 0) {
+            if (reasonOut) {
+                *reasonOut = tr("The Windows native desktop layer moved above LinDesk.");
+            }
+            return true;
+        }
+        const int w = rc.right - rc.left;
+        const int h = rc.bottom - rc.top;
+        if (w >= width() / 2 && h >= height() / 2) {
+            const QString procName = windowProcessImageName(prev);
+            if (reasonOut) {
+                *reasonOut = procName.isEmpty()
+                    ? tr("Another desktop window (%1) is covering the LinDesk layer.").arg(siblingClass)
+                    : tr("Another desktop program (%1 / %2) is covering the LinDesk layer.").arg(procName, siblingClass);
+            }
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void LinDesktop::evaluateDesktopLayerHealth()
+{
+    if (m_isQuittingFromTray || m_isSecondaryInstance) {
+        return;
+    }
+
+    QString obscureReason;
+    const bool obscured = checkDesktopLayerObscured(&obscureReason);
+
+    if (m_hasDesktopHostConflict) {
+        m_hasDesktopLayerAnomaly = true;
+        m_trayEmergencyVisible = true;
+        syncTrayIconVisibility();
+        return;
+    }
+
+    if (!obscured) {
+        m_autoLayerHealAttempts = 0;
+        if (m_hasDesktopLayerAnomaly || m_trayEmergencyVisible) {
+            m_hasDesktopLayerAnomaly = false;
+            m_layerAnomalyDialogShown = false;
+            if (!shouldShowTrayIcon()) {
+                m_trayEmergencyVisible = false;
+            }
+            syncTrayIconVisibility();
+        }
+        return;
+    }
+
+    // 检测到非第三方冲突的层级偏移或被原生桌面压制：先自动静默执行自愈重挂载
+    if (m_autoLayerHealAttempts < 2) {
+        ++m_autoLayerHealAttempts;
+        qWarning() << "[LinDesktop] layer obscured (" << obscureReason
+                   << "), attempting silent auto-heal #" << m_autoLayerHealAttempts;
+        selfHealAndRestoreDesktop();
+        QTimer::singleShot(220, this, [this]() {
+            QString afterReason;
+            if (!checkDesktopLayerObscured(&afterReason)) {
+                m_autoLayerHealAttempts = 0;
+                if (m_hasDesktopLayerAnomaly) {
+                    m_hasDesktopLayerAnomaly = false;
+                    m_layerAnomalyDialogShown = false;
+                    if (!shouldShowTrayIcon()) {
+                        m_trayEmergencyVisible = false;
+                    }
+                    syncTrayIconVisibility();
+                }
+            } else if (m_autoLayerHealAttempts >= 2) {
+                m_hasDesktopLayerAnomaly = true;
+                m_trayEmergencyVisible = true;
+                syncTrayIconVisibility();
+                showDesktopLayerAnomalyPrompt(afterReason);
+            }
+        });
+        return;
+    }
+
+    // 自动静默自愈后仍被压制：临时唤醒右下角托盘并向用户发出提示
+    m_hasDesktopLayerAnomaly = true;
+    m_trayEmergencyVisible = true;
+    syncTrayIconVisibility();
+    showDesktopLayerAnomalyPrompt(obscureReason);
+}
+
+void LinDesktop::showDesktopLayerAnomalyPrompt(const QString& reason)
+{
+    m_lastLayerAnomalyReason = reason;
+    if (m_trayIcon && !shouldShowTrayIcon() && !m_hasShownTrayHint) {
+        m_trayIcon->showMessage(
+            tr("LinDesk Desktop Layer Anomaly"),
+            tr("LinDesk detected a desktop layer anomaly and temporarily enabled the system tray icon so you can restore or manage the desktop."),
+            QSystemTrayIcon::Warning,
+            4000);
+        m_hasShownTrayHint = true;
+    }
+
+    if (m_layerAnomalyDialogShown || m_desktopHostConflictDialog) {
+        return;
+    }
+
+    m_layerAnomalyDialogShown = true;
+    FluentDialog* dialog = new FluentDialog(nullptr);
+    m_desktopHostConflictDialog = dialog;
+    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+    dialog->setWindowFlags(dialog->windowFlags() | Qt::WindowStaysOnTopHint);
+    dialog->setDialogTitle(tr("Desktop Layer Anomaly Detected"));
+
+    QString msg = reason.isEmpty()
+        ? tr("LinDesk detected that its desktop layer is currently obscured or detached.")
+        : reason;
+    if (!shouldShowTrayIcon()) {
+        msg += QStringLiteral("\n\n") +
+            tr("Because the system tray icon is set to hidden, LinDesk has temporarily shown the tray icon in the bottom-right corner for quick recovery.");
+    }
+    dialog->setMessage(msg);
+    dialog->addActionButton(tr("Restore Desktop Now"), FluentDialog::ActionType::Primary, [this]() {
+        m_autoLayerHealAttempts = 0;
+        restoreFromTray();
+        if (listView) {
+            listView->showTransientTip(tr("Desktop layer restored and refreshed."), 2500);
+        }
+    });
+    dialog->addActionButton(tr("Open Settings"), FluentDialog::ActionType::Secondary, [this]() {
+        if (listView) {
+            listView->showSettings(nullptr);
+        }
+    });
+    dialog->addActionButton(tr("Later"), FluentDialog::ActionType::Close);
+    connect(dialog, &QObject::destroyed, this, [this]() {
+        m_desktopHostConflictDialog = nullptr;
+    });
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }
 
 void LinDesktop::showDesktopHostConflictDialog(HWND conflictHwnd)
@@ -1101,22 +1663,53 @@ void LinDesktop::showDesktopHostConflictDialog(HWND conflictHwnd)
     }
 
     m_desktopHostConflictDialogShown = true;
+    m_hasDesktopLayerAnomaly = true;
+    m_trayEmergencyVisible = true;
+    syncTrayIconVisibility();
+
+    if (m_trayIcon && !shouldShowTrayIcon()) {
+        m_trayIcon->showMessage(
+            tr("Desktop Manager Conflict Detected"),
+            tr("Another desktop window is conflicting with LinDesk. The system tray icon has been temporarily shown for recovery."),
+            QSystemTrayIcon::Warning,
+            4000);
+    }
+
     FluentDialog* dialog = new FluentDialog(nullptr);
     m_desktopHostConflictDialog = dialog;
     dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+    dialog->setWindowFlags(dialog->windowFlags() | Qt::WindowStaysOnTopHint);
     dialog->setDialogTitle(tr("Desktop Manager Conflict Detected"));
 
     const QString className = windowClassName(conflictHwnd);
-    const QString detail = className.isEmpty()
+    const QString procName = windowProcessImageName(conflictHwnd);
+    const QString targetDesc = !procName.isEmpty()
+        ? QStringLiteral("%1 (%2)").arg(procName, className)
+        : className;
+    const QString detail = targetDesc.isEmpty()
         ? tr("LinDesk detected another desktop management window under the Windows desktop host.")
-        : tr("LinDesk detected another desktop management window under the Windows desktop host: %1.").arg(className);
-    dialog->setMessage(detail + QStringLiteral("\n\n") +
-        tr("Please close the third-party desktop management software to avoid desktop display conflicts."));
-    dialog->addActionButton(tr("OK"), FluentDialog::ActionType::Primary);
+        : tr("LinDesk detected another desktop management window under the Windows desktop host: %1.").arg(targetDesc);
+    QString fullMsg = detail + QStringLiteral("\n\n") +
+        tr("Please close the third-party desktop management software or click Restore Desktop Now to bring LinDesk back to the top.");
+    if (!shouldShowTrayIcon()) {
+        fullMsg += QStringLiteral("\n\n") +
+            tr("The bottom-right system tray icon has been temporarily enabled while this conflict exists.");
+    }
+    dialog->setMessage(fullMsg);
+    dialog->addActionButton(tr("Restore Desktop Now"), FluentDialog::ActionType::Primary, [this]() {
+        m_autoLayerHealAttempts = 0;
+        restoreFromTray();
+        if (listView) {
+            listView->showTransientTip(tr("Desktop layer restored and refreshed."), 2500);
+        }
+    });
+    dialog->addActionButton(tr("Dismiss"), FluentDialog::ActionType::Close);
     connect(dialog, &QObject::destroyed, this, [this]() {
         m_desktopHostConflictDialog = nullptr;
     });
     dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }
 
 void LinDesktop::startSingleInstanceServer()
@@ -1150,23 +1743,20 @@ void LinDesktop::handleSingleInstanceCommand(const QString& command)
     if (command == QStringLiteral("SHOW_STUDIO") || command == QStringLiteral("SHOW_WALLPAPER")) {
         LinHub::WallpaperStudioWindow::showStudio();
     } else if (command == QStringLiteral("SHOW_SETTINGS")) {
-        if (m_trayIcon && !m_trayIcon->isVisible()) {
-            m_trayIcon->show();
-        }
+        syncTrayIconVisibility();
         if (listView) {
             listView->showSettings(nullptr);
         }
     } else if (command == QStringLiteral("RESTORE")) {
-        if (m_trayIcon && !m_trayIcon->isVisible()) {
-            m_trayIcon->show();
+        restoreFromTray();
+        if (listView) {
+            listView->showTransientTip(tr("Desktop layer restored and refreshed."), 2400);
         }
-        selfHealAndRestoreDesktop();
     } else if (command == QStringLiteral("SHOW_TRAY")) {
-        // 唤醒托盘：保持当前桌面状态，把托盘打开以供随时操作并弹出系统气泡
+        // 唤醒托盘：保持当前桌面状态，临时把托盘打开以供随时操作并弹出系统气泡
+        m_trayEmergencyVisible = true;
+        syncTrayIconVisibility();
         if (m_trayIcon) {
-            if (!m_trayIcon->isVisible()) {
-                m_trayIcon->show();
-            }
             m_trayIcon->showMessage(
                 tr("LinDesk"),
                 tr("LinDesk is running in the background. Right-click here to restore or exit."),
@@ -1192,7 +1782,7 @@ void LinDesktop::selfHealAndRestoreDesktop()
 
     HWND realDesktop = CSystemApi::FindRealDesktop();
     if (realDesktop && IsWindow(realDesktop)) {
-        HWND currentParent = GetParent(selfHwnd);
+        HWND currentParent = GetAncestor(selfHwnd, GA_PARENT);
         if (currentParent != realDesktop) {
             qWarning() << "[LinDesktop] Desktop host parent changed from" << currentParent << "to" << realDesktop << ", re-embedding...";
             SetParent(selfHwnd, realDesktop);
@@ -1204,15 +1794,16 @@ void LinDesktop::selfHealAndRestoreDesktop()
         }
     }
 
-    setGeometry(QApplication::primaryScreen()->geometry());
+    const QRect vRect = virtualDesktopGeometry();
+    setGeometry(vRect);
     SetWindowPos(
         selfHwnd,
         HWND_TOP,
-        0,
-        0,
-        0,
-        0,
-        SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_FRAMECHANGED
+        vRect.x(),
+        vRect.y(),
+        vRect.width(),
+        vRect.height(),
+        SWP_SHOWWINDOW | SWP_FRAMECHANGED
     );
 
     show();
@@ -1287,7 +1878,8 @@ bool LinDesktop::isDesktopHostWindow(HWND hwnd) const
 
 bool LinDesktop::isWindowUnderDesktopHost(HWND hwnd) const
 {
-    for (HWND parent = GetParent(hwnd); parent; parent = GetParent(parent)) {
+    HWND desktopRoot = GetDesktopWindow();
+    for (HWND parent = GetAncestor(hwnd, GA_PARENT); parent && parent != desktopRoot; parent = GetAncestor(parent, GA_PARENT)) {
         if (isDesktopHostWindow(parent)) {
             return true;
         }
@@ -1311,7 +1903,8 @@ bool LinDesktop::isOwnLinWidgetRuntimeWindow(HWND hwnd) const
 
 bool LinDesktop::isOwnLinWidgetRuntimeWindowOrDescendant(HWND hwnd) const
 {
-    for (HWND current = hwnd; current && IsWindow(current); current = GetParent(current)) {
+    HWND desktopRoot = GetDesktopWindow();
+    for (HWND current = hwnd; current && current != desktopRoot && IsWindow(current); current = GetAncestor(current, GA_PARENT)) {
         if (isOwnProcessWindow(current) || isOwnLinWidgetRuntimeWindow(current)) {
             return true;
         }
@@ -1539,25 +2132,45 @@ void LinDesktop::mouseReleaseEvent(QMouseEvent* event)
 
 void LinDesktop::paintEvent(QPaintEvent* event)
 {
-    Q_UNUSED(event);
+    const QRect dirtyLogical = event->rect().adjusted(-1, -1, 1, 1).intersected(rect());
+    if (dirtyLogical.isEmpty()) {
+        return;
+    }
 
     QPainter painter(this);
 
     if (!showDefaultWallpaper()) {
-        painter.fillRect(rect(), Qt::transparent);
+        painter.fillRect(dirtyLogical, Qt::transparent);
         return;
     }
 
+    auto drawWallpaperSlice = [&](const QPixmap& pix) {
+        const qreal dpr = qMax<qreal>(1.0, pix.devicePixelRatio());
+        const QRectF srcRect(dirtyLogical.x() * dpr,
+                             dirtyLogical.y() * dpr,
+                             dirtyLogical.width() * dpr,
+                             dirtyLogical.height() * dpr);
+        const QRectF bounds(0.0, 0.0, static_cast<qreal>(pix.width()), static_cast<qreal>(pix.height()));
+        const QRectF validSrc = srcRect.intersected(bounds);
+        if (!validSrc.isEmpty()) {
+            const QRectF targetRect(validSrc.x() / dpr,
+                                    validSrc.y() / dpr,
+                                    validSrc.width() / dpr,
+                                    validSrc.height() / dpr);
+            painter.drawPixmap(targetRect, pix, validSrc);
+        }
+    };
+
     if (m_transitionOpacity < 1.0f && !m_prevScaledBackImagePixmap.isNull()) {
-        painter.setOpacity(1.0f - m_transitionOpacity);
-        painter.drawPixmap(QPoint(0, 0), m_prevScaledBackImagePixmap);
+        painter.setOpacity(1.0);
+        drawWallpaperSlice(m_prevScaledBackImagePixmap);
     }
 
     if (!m_scaledBackImagePixmap.isNull()) {
         painter.setOpacity(m_transitionOpacity);
-        painter.drawPixmap(QPoint(0, 0), m_scaledBackImagePixmap);
+        drawWallpaperSlice(m_scaledBackImagePixmap);
     } else {
-        painter.fillRect(rect(), Qt::black);
+        painter.fillRect(dirtyLogical, Qt::black);
     }
 }
 
@@ -1578,44 +2191,28 @@ void LinDesktop::closeEvent(QCloseEvent* event)
 {
     const bool forceQuit = QCoreApplication::instance() &&
         QCoreApplication::instance()->property("LinDeskForceQuit").toBool();
-    if (!forceQuit && !m_isQuittingFromTray && shouldMinimizeToTray() && m_trayIcon) {
-        if (!m_trayIcon->isVisible()) {
-            m_trayIcon->show();
-        }
-
-        hide();
+    if (!forceQuit && !m_isQuittingFromTray) {
+        // 桌面宿主层常驻运行，拦截非显式退出触发的窗口关闭事件，避免桌面意外消失
         event->ignore();
-
-        if (!m_hasShownTrayHint) {
-            m_trayIcon->showMessage(tr("LinDesk"), tr("LinDesk is still running in the system tray."), QSystemTrayIcon::Information, 2500);
-            m_hasShownTrayHint = true;
-        }
         return;
     }
 
+    cleanupTrayIcon();
     QWidget::closeEvent(event);
 }
 
 void LinDesktop::changeEvent(QEvent* event)
 {
-    if (event->type() == QEvent::WindowStateChange && !m_isQuittingFromTray && shouldMinimizeToTray() && m_trayIcon) {
+    if (event->type() == QEvent::LanguageChange) {
+        updateTrayMenuState();
+    } else if (event->type() == QEvent::WindowStateChange && !m_isQuittingFromTray) {
         if (isMinimized()) {
             QTimer::singleShot(0, this, [this]() {
-                if (!isMinimized()) {
+                if (m_isQuittingFromTray || !isMinimized()) {
                     return;
                 }
-
-                if (!m_trayIcon->isVisible()) {
-                    m_trayIcon->show();
-                }
-
-                hide();
                 setWindowState(windowState() & ~Qt::WindowMinimized);
-
-                if (!m_hasShownTrayHint) {
-                    m_trayIcon->showMessage(tr("LinDesk"), tr("LinDesk is still running in the system tray."), QSystemTrayIcon::Information, 2500);
-                    m_hasShownTrayHint = true;
-                }
+                selfHealAndRestoreDesktop();
             });
         }
     }
@@ -1646,6 +2243,11 @@ bool LinDesktop::nativeEvent(const QByteArray& eventType, void* message, long* r
         if (result) *result = 0;
         return true;
     }
+    if (msg && msg->message == WM_POWERBROADCAST) {
+        if (msg->wParam == PBT_APMPOWERSTATUSCHANGE || msg->wParam == PBT_APMRESUMEAUTOMATIC) {
+            LinPower::WallpaperPowerStateManager::instance().onPowerStatusChanged();
+        }
+    }
     if (msg && m_shellHookMessage != 0 && msg->message == m_shellHookMessage) {
         const WPARAM shellEvent = msg->wParam;
         if (shellEvent == HSHELL_WINDOWACTIVATED ||
@@ -1653,6 +2255,10 @@ bool LinDesktop::nativeEvent(const QByteArray& eventType, void* message, long* r
             shellEvent == HSHELL_REDRAW ||
             shellEvent == HSHELL_WINDOWREPLACED ||
             shellEvent == HSHELL_WINDOWREPLACING) {
+            if ((shellEvent == HSHELL_WINDOWACTIVATED || shellEvent == HSHELL_RUDEAPPACTIVATED) &&
+                LinPower::WallpaperPowerStateManager::instance().isSuspended()) {
+                LinPower::WallpaperPowerStateManager::instance().requestImmediateCheck();
+            }
             HWND eventHwnd = reinterpret_cast<HWND>(msg->lParam);
             if (eventHwnd && isOwnLinWidgetRuntimeWindowOrDescendant(eventHwnd)) {
                 return QWidget::nativeEvent(eventType, message, result);

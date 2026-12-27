@@ -12,6 +12,7 @@
 #include <QPainter>
 #include <QDir>
 #include <QImageReader>
+#include <QSvgRenderer>
 #include <QtWinExtras/qwinfunctions.h>
 #include <shellapi.h>
 #include <QSet>
@@ -21,15 +22,248 @@
 
 namespace {
 
-bool isPreviewableImageSuffix(const QString& ext)
+bool isSvgImageSuffix(const QString& ext)
 {
-    static const QSet<QString> s_imageExts = {
-        QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
-        QStringLiteral("webp"), QStringLiteral("bmp"), QStringLiteral("gif"),
-        QStringLiteral("ico"), QStringLiteral("jfif"), QStringLiteral("tif"),
-        QStringLiteral("tiff")
+    const QString lower = ext.toLower();
+    return lower == QLatin1String("svg") || lower == QLatin1String("svgz");
+}
+
+bool isDirectRasterImageSuffix(const QString& ext)
+{
+    static const QSet<QString> s_rasterExts = {
+        QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("jpe"),
+        QStringLiteral("jfif"), QStringLiteral("png"), QStringLiteral("webp"),
+        QStringLiteral("bmp"), QStringLiteral("dib"), QStringLiteral("gif"),
+        QStringLiteral("ico"), QStringLiteral("cur"), QStringLiteral("tif"),
+        QStringLiteral("tiff"), QStringLiteral("tga"), QStringLiteral("icns"),
+        QStringLiteral("wbmp"), QStringLiteral("pbm"), QStringLiteral("pgm"),
+        QStringLiteral("ppm"), QStringLiteral("xbm"), QStringLiteral("xpm")
     };
-    return s_imageExts.contains(ext.toLower());
+    return s_rasterExts.contains(ext.toLower());
+}
+
+bool isShellThumbnailSuffix(const QString& ext)
+{
+    static const QSet<QString> s_shellExts = {
+        // Modern & HDR & RAW & Design images
+        QStringLiteral("heic"), QStringLiteral("heif"), QStringLiteral("avif"),
+        QStringLiteral("jxl"), QStringLiteral("psd"), QStringLiteral("psb"),
+        QStringLiteral("ai"), QStringLiteral("eps"), QStringLiteral("dng"),
+        QStringLiteral("cr2"), QStringLiteral("cr3"), QStringLiteral("nef"),
+        QStringLiteral("arw"), QStringLiteral("orf"), QStringLiteral("rw2"),
+        QStringLiteral("raf"), QStringLiteral("pef"), QStringLiteral("srw"),
+        QStringLiteral("raw"), QStringLiteral("dds"), QStringLiteral("exr"),
+        QStringLiteral("hdr"), QStringLiteral("jp2"), QStringLiteral("j2k"),
+        QStringLiteral("ani"), QStringLiteral("apng"),
+        // Videos
+        QStringLiteral("mp4"), QStringLiteral("m4v"), QStringLiteral("mkv"),
+        QStringLiteral("avi"), QStringLiteral("mov"), QStringLiteral("wmv"),
+        QStringLiteral("webm"), QStringLiteral("flv"), QStringLiteral("mpg"),
+        QStringLiteral("mpeg"), QStringLiteral("ts"), QStringLiteral("m2ts"),
+        QStringLiteral("3gp"), QStringLiteral("ogv"),
+        // Documents & 3D assets supported by installed Windows Shell handlers
+        QStringLiteral("pdf"), QStringLiteral("docx"), QStringLiteral("xlsx"),
+        QStringLiteral("pptx"), QStringLiteral("stl"), QStringLiteral("obj"),
+        QStringLiteral("glb"), QStringLiteral("gltf"), QStringLiteral("3mf"),
+        QStringLiteral("fbx"), QStringLiteral("gcode")
+    };
+    return s_shellExts.contains(ext.toLower());
+}
+
+bool isPreviewableFileSuffix(const QString& ext)
+{
+    return isSvgImageSuffix(ext) || isDirectRasterImageSuffix(ext) || isShellThumbnailSuffix(ext);
+}
+
+bool hasVisibleAlphaPixels(const QImage& img)
+{
+    if (img.isNull()) {
+        return false;
+    }
+    const QImage argb = (img.format() == QImage::Format_ARGB32 || img.format() == QImage::Format_ARGB32_Premultiplied)
+        ? img
+        : img.convertToFormat(QImage::Format_ARGB32);
+    const int w = argb.width();
+    const int h = argb.height();
+    for (int y = 0; y < h; ++y) {
+        const QRgb* line = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
+        for (int x = 0; x < w; ++x) {
+            if (qAlpha(line[x]) > 4) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void fixRgbxZeroAlphaIfNeeded(QImage& img)
+{
+    if (img.isNull() || img.depth() != 32) {
+        return;
+    }
+    QImage argb = img.convertToFormat(QImage::Format_ARGB32);
+    const int w = argb.width();
+    const int h = argb.height();
+    bool hasAnyAlpha = false;
+    bool hasAnyRgb = false;
+    for (int y = 0; y < h && !hasAnyAlpha; ++y) {
+        const QRgb* line = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const QRgb px = line[x];
+            if (qAlpha(px) != 0) {
+                hasAnyAlpha = true;
+                break;
+            }
+            if ((px & 0x00FFFFFF) != 0) {
+                hasAnyRgb = true;
+            }
+        }
+    }
+    if (!hasAnyAlpha && hasAnyRgb) {
+        for (int y = 0; y < h; ++y) {
+            QRgb* line = reinterpret_cast<QRgb*>(argb.scanLine(y));
+            for (int x = 0; x < w; ++x) {
+                line[x] |= 0xFF000000;
+            }
+        }
+        img = argb;
+    }
+}
+
+QImage frameThumbnailToSquare(const QImage& img, int physicalIconSide, qreal dpr, bool allowUpscale)
+{
+    if (img.isNull() || physicalIconSide <= 0) {
+        return QImage();
+    }
+    QImage src = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const QSize targetThumbSize(physicalIconSide, physicalIconSide);
+    QImage res(targetThumbSize, QImage::Format_ARGB32_Premultiplied);
+    res.fill(Qt::transparent);
+
+    QImage drawImg = src;
+    if (allowUpscale || src.width() > physicalIconSide || src.height() > physicalIconSide) {
+        drawImg = src.scaled(targetThumbSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+
+    QPainter pp(&res);
+    pp.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    pp.drawImage(QPoint((targetThumbSize.width() - drawImg.width()) / 2,
+                        (targetThumbSize.height() - drawImg.height()) / 2),
+                 drawImg);
+    if (dpr > 1.0) {
+        res.setDevicePixelRatio(dpr);
+    }
+    return res;
+}
+
+QImage renderSvgThumbnail(const QString& absPath, int physicalIconSide, qreal dpr)
+{
+    constexpr qint64 kMaxSvgBytes = 16LL * 1024 * 1024;
+    const QFileInfo fi(absPath);
+    if (!fi.exists() || fi.size() <= 0 || fi.size() > kMaxSvgBytes) {
+        return QImage();
+    }
+
+    QSvgRenderer renderer(absPath);
+    if (!renderer.isValid()) {
+        return QImage();
+    }
+
+    QSizeF intrinsic = renderer.viewBoxF().size();
+    if (!intrinsic.isValid() || intrinsic.isEmpty()) {
+        intrinsic = QSizeF(renderer.defaultSize());
+    }
+    if (!intrinsic.isValid() || intrinsic.isEmpty()) {
+        intrinsic = QSizeF(physicalIconSide, physicalIconSide);
+    }
+
+    const QSizeF scaledF = intrinsic.scaled(QSizeF(physicalIconSide, physicalIconSide), Qt::KeepAspectRatio);
+    const int drawW = qMax(1, qRound(scaledF.width()));
+    const int drawH = qMax(1, qRound(scaledF.height()));
+    const QRectF targetRect((physicalIconSide - drawW) / 2.0,
+                            (physicalIconSide - drawH) / 2.0,
+                            drawW,
+                            drawH);
+
+    QImage canvas(physicalIconSide, physicalIconSide, QImage::Format_ARGB32_Premultiplied);
+    canvas.fill(Qt::transparent);
+    {
+        QPainter p(&canvas);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        renderer.render(&p, targetRect);
+    }
+
+    if (!hasVisibleAlphaPixels(canvas)) {
+        return QImage();
+    }
+    if (dpr > 1.0) {
+        canvas.setDevicePixelRatio(dpr);
+    }
+    return canvas;
+}
+
+QImage renderRasterThumbnail(const QString& absPath, int physicalIconSide, qreal dpr)
+{
+    QImageReader r(absPath);
+    r.setDecideFormatFromContent(true);
+    r.setAutoTransform(true);
+    if (!r.canRead()) {
+        return QImage();
+    }
+
+    const int count = r.imageCount();
+    if (count > 1) {
+        int minLargerSide = 999999;
+        int minLargerIdx = -1;
+        int maxSmallerSide = 0;
+        int maxSmallerIdx = 0;
+        for (int i = 0; i < count; ++i) {
+            r.jumpToImage(i);
+            const QSize sz = r.size();
+            const int s = qMax(sz.width(), sz.height());
+            if (s >= physicalIconSide && s < minLargerSide) {
+                minLargerSide = s;
+                minLargerIdx = i;
+            }
+            if (s > maxSmallerSide) {
+                maxSmallerSide = s;
+                maxSmallerIdx = i;
+            }
+        }
+        const int bestIdx = (minLargerIdx != -1) ? minLargerIdx : maxSmallerIdx;
+        r.jumpToImage(bestIdx);
+    } else {
+        const QSize sz = r.size();
+        if (sz.isValid() && qMax(sz.width(), sz.height()) > physicalIconSide * 2) {
+            r.setScaledSize(sz.scaled(physicalIconSide, physicalIconSide, Qt::KeepAspectRatio));
+        }
+    }
+
+    const QImage img = r.read();
+    if (img.isNull()) {
+        return QImage();
+    }
+    return frameThumbnailToSquare(img, physicalIconSide, dpr, false);
+}
+
+QImage renderShellThumbnail(const QString& absPath, int physicalIconSide, qreal dpr)
+{
+    const int reqSide = qMax(physicalIconSide, 256);
+    HBITMAP hBmp = CSystemApi::GetShellThumbnailOnly(QDir::toNativeSeparators(absPath), reqSide, reqSide);
+    if (!hBmp) {
+        return QImage();
+    }
+    QImage img = QtWin::imageFromHBITMAP(hBmp, QtWin::HBitmapAlpha);
+    DeleteObject(hBmp);
+    if (img.isNull()) {
+        return QImage();
+    }
+    fixRgbxZeroAlphaIfNeeded(img);
+    if (!hasVisibleAlphaPixels(img)) {
+        return QImage();
+    }
+    return frameThumbnailToSquare(img, physicalIconSide, dpr, false);
 }
 
 int scalePxByDpi(qreal dpiScale, int logicalPx)
@@ -176,7 +410,8 @@ QString buildIconIdentityKey(const ListItemData& data, ObjectType type, const QF
     if (fileInfo.isDir()) return QString("dir:v3:%1").arg(normalizedPath);
     if (suffix == "exe" || suffix == "msi" || suffix == "msp" || suffix == "msu" ||
         suffix == "dll" || suffix == "cpl" || suffix == "scr" ||
-        suffix == "lnk" || suffix == "url" || suffix == "ico" || suffix == "appref-ms") {
+        suffix == "lnk" || suffix == "url" || suffix == "ico" ||
+        suffix == "cur" || suffix == "ani" || suffix == "appref-ms") {
         return QString("path:%1").arg(normalizedPath);
     }
     if (!suffix.isEmpty()) return QString("ext:%1").arg(suffix);
@@ -296,7 +531,7 @@ void initDesktopRootItemModel(DesktopRootItemModel& model, const ListItemData& d
     model.isReady = true;
 }
 
-DesktopRootItemRenderData buildRenderDataFromModel(const DesktopRootItemModel& model, const DesktopRenderParams& params)
+DesktopRootItemRenderData buildRenderDataFromModel(const DesktopRootItemModel& model, const DesktopRenderParams& params, bool buildStaticCache)
 {
     DesktopRootItemRenderData rd;
     const auto sp = [&](int px) { return scalePxByDpi(params.dpiScale, px); };
@@ -327,12 +562,14 @@ DesktopRootItemRenderData buildRenderDataFromModel(const DesktopRootItemModel& m
         rd.textRect = QRect(model.position.x() + sp(2), textTop, textWidth, qMax(sp(18), itemHeight - (textTop - model.position.y())));
     }
     QPixmap rawPix;
-    // 1. Image preview progressive pipeline (supports both direct image files and shortcuts pointing to image files)
+    // 1. Multi-tier thumbnail preview pipeline (SVG/SVGZ, extended raster, and Windows Shell thumbnails)
     QString previewTargetImgPath;
+    QString previewTargetSuffix;
     qint64 previewTargetMtime = 0;
     if (model.objectType != ObjectType::SpecialFolder) {
-        if (model.fileInfo.isFile() && !model.isShortcut && isPreviewableImageSuffix(model.fileInfo.suffix())) {
+        if (model.fileInfo.isFile() && !model.isShortcut && isPreviewableFileSuffix(model.fileInfo.suffix())) {
             previewTargetImgPath = model.fileInfo.absoluteFilePath();
+            previewTargetSuffix = model.fileInfo.suffix().toLower();
             previewTargetMtime = model.fileInfo.lastModified().toMSecsSinceEpoch();
         } else if (model.isShortcut) {
             QString targetPath = model.itemData.itemData().shortcutTargetPath;
@@ -341,8 +578,9 @@ DesktopRootItemRenderData buildRenderDataFromModel(const DesktopRootItemModel& m
             }
             if (!targetPath.isEmpty()) {
                 QFileInfo targetFi(targetPath);
-                if (targetFi.isFile() && isPreviewableImageSuffix(targetFi.suffix())) {
+                if (targetFi.isFile() && isPreviewableFileSuffix(targetFi.suffix())) {
                     previewTargetImgPath = targetFi.absoluteFilePath();
+                    previewTargetSuffix = targetFi.suffix().toLower();
                     previewTargetMtime = targetFi.lastModified().toMSecsSinceEpoch();
                 }
             }
@@ -350,112 +588,99 @@ DesktopRootItemRenderData buildRenderDataFromModel(const DesktopRootItemModel& m
     }
 
     if (!previewTargetImgPath.isEmpty()) {
-        const QString pKey = QString("image_preview:%1|%2").arg(QDir::toNativeSeparators(previewTargetImgPath)).arg(physicalIconSide);
-        const QString diskKey = IconCacheManager::instance().computeDiskKey(previewTargetImgPath, previewTargetMtime, physicalIconSide);
-        rawPix = IconCacheManager::instance().getPixmap(pKey, nullptr);
-        if (rawPix.isNull() && IconCacheManager::instance().hasDiskCache(diskKey)) {
-            QImage diskImg = IconCacheManager::instance().loadDiskCache(diskKey);
-            if (!diskImg.isNull()) {
-                rawPix = QPixmap::fromImage(diskImg);
-                if (dpr > 1.0) rawPix.setDevicePixelRatio(dpr);
-                IconCacheManager::instance().putPixmap(pKey, rawPix);
-            }
-        }
-        if (rawPix.isNull()) {
-            rawPix = IconCacheManager::instance().genericFilePlaceholder(physicalIconSide);
-            if (dpr > 1.0 && !rawPix.isNull() && rawPix.devicePixelRatio() < dpr) rawPix.setDevicePixelRatio(dpr);
-            const QString absPath = previewTargetImgPath;
-            IconCacheManager::instance().requestAsyncPixmap(
-                pKey, diskKey, model.filePath,
-                [absPath, physicalIconSide, dpr]() -> QImage {
-                    QImageReader r(absPath);
-                    r.setAutoTransform(true);
-                    if (!r.canRead()) return QImage();
-
-                    const int count = r.imageCount();
-                    if (count > 1) {
-                        int minLargerSide = 999999;
-                        int minLargerIdx = -1;
-                        int maxSmallerSide = 0;
-                        int maxSmallerIdx = 0;
-                        for (int i = 0; i < count; ++i) {
-                            r.jumpToImage(i);
-                            const QSize sz = r.size();
-                            const int s = qMax(sz.width(), sz.height());
-                            if (s >= physicalIconSide && s < minLargerSide) {
-                                minLargerSide = s;
-                                minLargerIdx = i;
-                            }
-                            if (s > maxSmallerSide) {
-                                maxSmallerSide = s;
-                                maxSmallerIdx = i;
-                            }
-                        }
-                        const int bestIdx = (minLargerIdx != -1) ? minLargerIdx : maxSmallerIdx;
-                        r.jumpToImage(bestIdx);
-                    }
-
-                    QImage img = r.read();
-                    if (img.isNull()) return QImage();
-                    img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-
-                    const QSize targetThumbSize(physicalIconSide, physicalIconSide);
-                    QImage res(targetThumbSize, QImage::Format_ARGB32_Premultiplied);
-                    res.fill(Qt::transparent);
-                    QPainter pp(&res);
-                    pp.setRenderHint(QPainter::SmoothPixmapTransform);
-
-                    if (img.width() > physicalIconSide || img.height() > physicalIconSide) {
-                        const QImage s = img.scaled(targetThumbSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                        pp.drawImage(QPoint((targetThumbSize.width() - s.width()) / 2, (targetThumbSize.height() - s.height()) / 2), s);
-                    } else {
-                        // 分辨率不够时：按最大原生真实分辨率显示，不强行放大插值，水平垂直居中
-                        pp.drawImage(QPoint((targetThumbSize.width() - img.width()) / 2, (targetThumbSize.height() - img.height()) / 2), img);
-                    }
-                    if (dpr > 1.0) res.setDevicePixelRatio(dpr);
-                    return res;
+        const QString pKey = QString("image_preview:%1|%2|%3")
+            .arg(QDir::toNativeSeparators(previewTargetImgPath))
+            .arg(previewTargetMtime)
+            .arg(physicalIconSide);
+        if (!IconCacheManager::instance().hasFailedAsync(pKey)) {
+            const QString diskKey = IconCacheManager::instance().computeDiskKey(previewTargetImgPath, previewTargetMtime, physicalIconSide);
+            rawPix = IconCacheManager::instance().getPixmap(pKey, nullptr);
+            if (rawPix.isNull() && IconCacheManager::instance().hasDiskCache(diskKey)) {
+                QImage diskImg = IconCacheManager::instance().loadDiskCache(diskKey);
+                if (!diskImg.isNull()) {
+                    rawPix = QPixmap::fromImage(diskImg);
+                    if (dpr > 1.0) rawPix.setDevicePixelRatio(dpr);
+                    IconCacheManager::instance().putPixmap(pKey, rawPix);
                 }
-            );
+            }
+            if (rawPix.isNull()) {
+                // Show the item's own icon while thumbnail extraction runs asynchronously
+                const QString fallbackRenderKey = QString("%1|render|%2").arg(model.iconCacheKey).arg(physicalIconSide);
+                rawPix = IconCacheManager::instance().getPixmap(fallbackRenderKey, [&]() {
+                    return buildCroppedRenderPix(model.sourceIcon, clampedIconSide, dpr);
+                });
+                if (rawPix.isNull()) {
+                    rawPix = IconCacheManager::instance().genericFilePlaceholder(physicalIconSide);
+                    if (dpr > 1.0 && !rawPix.isNull() && rawPix.devicePixelRatio() < dpr) rawPix.setDevicePixelRatio(dpr);
+                }
+
+                const QString absPath = previewTargetImgPath;
+                const QString suffix = previewTargetSuffix;
+                IconCacheManager::instance().requestAsyncPixmap(
+                    pKey, diskKey, model.filePath,
+                    [absPath, suffix, physicalIconSide, dpr]() -> QImage {
+                        if (isSvgImageSuffix(suffix)) {
+                            QImage svgImg = renderSvgThumbnail(absPath, physicalIconSide, dpr);
+                            if (!svgImg.isNull()) {
+                                return svgImg;
+                            }
+                            return renderShellThumbnail(absPath, physicalIconSide, dpr);
+                        }
+                        if (isDirectRasterImageSuffix(suffix)) {
+                            QImage rasterImg = renderRasterThumbnail(absPath, physicalIconSide, dpr);
+                            if (!rasterImg.isNull()) {
+                                return rasterImg;
+                            }
+                            return renderShellThumbnail(absPath, physicalIconSide, dpr);
+                        }
+                        return renderShellThumbnail(absPath, physicalIconSide, dpr);
+                    }
+                );
+            }
         }
     }
 
-    // 2. Folder live preview matte pipeline
+    // 2. Folder live preview matte pipeline (pure QImage on worker thread)
     if (rawPix.isNull() && model.objectType != ObjectType::SpecialFolder && model.fileInfo.isDir()) {
-        const QString matteKey = QString("%1|matte|%2").arg(model.iconCacheKey).arg(physicalIconSide);
-        const QString diskKey = IconCacheManager::instance().computeDiskKey(model.filePath, model.fileInfo.lastModified().toMSecsSinceEpoch(), physicalIconSide);
-        rawPix = IconCacheManager::instance().getPixmap(matteKey, nullptr);
-        if (rawPix.isNull() && IconCacheManager::instance().hasDiskCache(diskKey)) {
-            QImage diskImg = IconCacheManager::instance().loadDiskCache(diskKey);
-            if (!diskImg.isNull()) {
-                rawPix = QPixmap::fromImage(diskImg);
-                if (dpr > 1.0) rawPix.setDevicePixelRatio(dpr);
-                IconCacheManager::instance().putPixmap(matteKey, rawPix);
+        const qint64 dirMtime = model.fileInfo.lastModified().toMSecsSinceEpoch();
+        const QString matteKey = QString("%1|matte|%2|%3").arg(model.iconCacheKey).arg(dirMtime).arg(physicalIconSide);
+        if (!IconCacheManager::instance().hasFailedAsync(matteKey)) {
+            const QString diskKey = IconCacheManager::instance().computeDiskKey(model.filePath, dirMtime, physicalIconSide);
+            rawPix = IconCacheManager::instance().getPixmap(matteKey, nullptr);
+            if (rawPix.isNull() && IconCacheManager::instance().hasDiskCache(diskKey)) {
+                QImage diskImg = IconCacheManager::instance().loadDiskCache(diskKey);
+                if (!diskImg.isNull()) {
+                    rawPix = QPixmap::fromImage(diskImg);
+                    if (dpr > 1.0) rawPix.setDevicePixelRatio(dpr);
+                    IconCacheManager::instance().putPixmap(matteKey, rawPix);
+                }
             }
-        }
-        if (rawPix.isNull()) {
-            rawPix = IconCacheManager::instance().genericFolderPlaceholder(physicalIconSide);
-            if (dpr > 1.0 && !rawPix.isNull() && rawPix.devicePixelRatio() < dpr) rawPix.setDevicePixelRatio(dpr);
-            const QString nativeDirPath = QDir::toNativeSeparators(model.filePath);
-            IconCacheManager::instance().requestAsyncPixmap(
-                matteKey, diskKey, model.filePath,
-                [nativeDirPath, physicalIconSide, dpr]() -> QImage {
-                    if (QDir(nativeDirPath).isEmpty()) {
+            if (rawPix.isNull()) {
+                rawPix = IconCacheManager::instance().genericFolderPlaceholder(physicalIconSide);
+                if (dpr > 1.0 && !rawPix.isNull() && rawPix.devicePixelRatio() < dpr) rawPix.setDevicePixelRatio(dpr);
+                const QString nativeDirPath = QDir::toNativeSeparators(model.filePath);
+                IconCacheManager::instance().requestAsyncPixmap(
+                    matteKey, diskKey, model.filePath,
+                    [nativeDirPath, physicalIconSide, dpr]() -> QImage {
+                        if (QDir(nativeDirPath).isEmpty()) {
+                            return QImage();
+                        }
+                        HBITMAP hBmp = CSystemApi::GetShellThumbnail(nativeDirPath, 256, 256);
+                        if (!hBmp) return QImage();
+                        QImage rawImg = QtWin::imageFromHBITMAP(hBmp, QtWin::HBitmapAlpha);
+                        DeleteObject(hBmp);
+                        if (rawImg.isNull()) return QImage();
+                        QImage sanitized = SysInfoUtil::sanitizeFolderPreviewMatteImage(rawImg);
+                        QImage finalPreview = !sanitized.isNull() ? sanitized : rawImg;
+                        if (!finalPreview.isNull()) {
+                            finalPreview = finalPreview.scaled(physicalIconSide, physicalIconSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                            if (dpr > 1.0) finalPreview.setDevicePixelRatio(dpr);
+                            return finalPreview;
+                        }
                         return QImage();
                     }
-                    HBITMAP hBmp = CSystemApi::GetShellThumbnail(nativeDirPath, 256, 256);
-                    if (!hBmp) return QImage();
-                    QPixmap rawPreview = QtWin::fromHBITMAP(hBmp, QtWin::HBitmapAlpha);
-                    DeleteObject(hBmp);
-                    QPixmap sanitized = SysInfoUtil::sanitizeFolderPreviewMatte(rawPreview);
-                    QPixmap finalPreview = !sanitized.isNull() ? sanitized : rawPreview;
-                    if (!finalPreview.isNull()) {
-                        finalPreview = finalPreview.scaled(physicalIconSide, physicalIconSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                        if (dpr > 1.0) finalPreview.setDevicePixelRatio(dpr);
-                        return finalPreview.toImage();
-                    }
-                    return QImage();
-                }
-            );
+                );
+            }
         }
     }
 
@@ -480,7 +705,7 @@ DesktopRootItemRenderData buildRenderDataFromModel(const DesktopRootItemModel& m
             });
             if (!rawPix.isNull() && model.iconCacheKey.startsWith("path:")) {
                 const QString diskKey = IconCacheManager::instance().computeDiskKey(model.filePath, model.fileInfo.lastModified().toMSecsSinceEpoch(), physicalIconSide);
-                IconCacheManager::instance().saveDiskCache(diskKey, rawPix.toImage());
+                IconCacheManager::instance().saveDiskCacheAsync(diskKey, rawPix.toImage());
             }
         }
     }
@@ -492,17 +717,15 @@ DesktopRootItemRenderData buildRenderDataFromModel(const DesktopRootItemModel& m
     }
     if (model.objectType == ObjectType::DiskLetter && !rawPix.isNull()) rawPix = applyOpacityEffect(rawPix, 0.8);
     if (model.isHiddenFileVisual && !rawPix.isNull()) rawPix = applyOpacityEffect(rawPix, 0.45);
-    rd.iconImage = rawPix.toImage();
     rd.iconPixmap = rawPix;
     if (model.isShortcut && params.showShortcutArrow) {
-        const int as = listMode ? sp(12) : sp(32);
+        const int as = listMode ? qMin(clampedIconSide, sp(16)) : sp(32);
         const int physicalAs = qMax(1, qRound(as * dpr));
         rd.shortcutArrowPixmap = IconCacheManager::instance().getPixmap(QString("shortcut_arrow|%1").arg(physicalAs), [physicalAs, dpr]() {
-            QIcon ai = SysInfoUtil::SysFileIconByDLL(155, 32, "imageres.dll"); if (ai.isNull()) ai = SysInfoUtil::SysFileIconByDLL(30, 32, "shell32.dll"); QPixmap p = ai.pixmap(physicalAs, physicalAs); if (dpr > 1.0) p.setDevicePixelRatio(dpr); return p;
+            QIcon ai = SysInfoUtil::SysFileIconByDLL(155, 256, "imageres.dll"); if (ai.isNull()) ai = SysInfoUtil::SysFileIconByDLL(30, 256, "shell32.dll"); QPixmap p = ai.pixmap(physicalAs, physicalAs); if (dpr > 1.0) p.setDevicePixelRatio(dpr); return p;
         });
-        rd.shortcutArrowImage = rd.shortcutArrowPixmap.toImage();
         if (listMode) {
-            rd.shortcutArrowRect = QRect(rd.iconRect.right() - as + 1, rd.iconRect.bottom() - as + 1, as, as);
+            rd.shortcutArrowRect = QRect(rd.iconRect.left(), rd.iconRect.bottom() - as + 1, as, as);
         } else {
             rd.shortcutArrowRect = QRect(rd.iconRect.left(), rd.iconRect.bottom() - as, as, as);
         }
@@ -550,7 +773,9 @@ DesktopRootItemRenderData buildRenderDataFromModel(const DesktopRootItemModel& m
     rd.hovered = model.isHovered && !model.isSelected;
     rd.cutMarked = model.isCutMarked;
     rd.expandedFullName = model.isFullNameExpanded;
-    prepareDesktopRootItemStaticContentCache(rd);
+    if (buildStaticCache) {
+        prepareDesktopRootItemStaticContentCache(rd);
+    }
     return rd;
 }
 

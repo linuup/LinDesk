@@ -2,13 +2,58 @@
 #include "SystemApi.h"
 #include "Tool.h"
 #include <Shlwapi.h>
+#include <sherrors.h>
 #include <fstream>
 #include <cstdio>
 #include <QDebug>
+#include <QDir>
+#include <QFileInfo>
 
 namespace {
 constexpr size_t kShellLinkHeaderSize = 0x4C;
 constexpr DWORD kHasLinkTargetIDListFlag = 0x00000001;
+
+QString stripWin32ExtendedPrefix(const QString& path)
+{
+    if (path.startsWith(QStringLiteral("\\\\?\\UNC\\"), Qt::CaseInsensitive)) {
+        return QStringLiteral("\\\\") + path.mid(8);
+    }
+    if (path.startsWith(QStringLiteral("\\\\?\\"))) {
+        return path.mid(4);
+    }
+    return path;
+}
+
+QString toWin32ExtendedPathIfNeeded(const QString& path)
+{
+    if (path.isEmpty() || path.startsWith(QStringLiteral("::")) || path.startsWith(QStringLiteral("\\\\?\\"))) {
+        return path;
+    }
+
+    const QString nativePath = QDir::toNativeSeparators(path);
+    if (nativePath.size() < MAX_PATH) {
+        return nativePath;
+    }
+
+    if (nativePath.startsWith(QStringLiteral("\\\\"))) {
+        return QStringLiteral("\\\\?\\UNC\\") + nativePath.mid(2);
+    }
+    return QStringLiteral("\\\\?\\") + nativePath;
+}
+
+QString strRetToQString(STRRET* strret, PCUITEMID_CHILD pidl)
+{
+    if (!strret) {
+        return QString();
+    }
+    PWSTR psz = nullptr;
+    if (SUCCEEDED(StrRetToStrW(strret, pidl, &psz)) && psz) {
+        QString result = QString::fromWCharArray(psz);
+        CoTaskMemFree(psz);
+        return result;
+    }
+    return QString();
+}
 
 std::wstring NormalizeShellPath(std::wstring path)
 {
@@ -688,40 +733,38 @@ QVector<IconItem> CSystemApi::GetDesktopPIDLItems()
     LPITEMIDLIST pidlItem = nullptr;
 
     while (enumIDList->Next(1, &pidlItem, NULL) == S_OK) {
-        STRRET strret;
+        STRRET strret{};
         IconItem i;
-        wchar_t szPath[MAX_PATH];
-        wchar_t szName[MAX_PATH];
-        wchar_t szParsingPath[MAX_PATH];
-        
+        QString displayName;
+        QString parsingPath;
+
         hr = deskISF->GetDisplayNameOf(pidlItem, SHGDN_NORMAL, &strret);
         if (SUCCEEDED(hr)) {
-            StrRetToBufW(&strret, pidlItem, szName, MAX_PATH);
-            i.name = QString::fromWCharArray(szName);
+            displayName = strRetToQString(&strret, pidlItem);
+            i.name = displayName;
         }
         else {
             DWORD error = GetLastError();
             qWarning() << "Failed to get name: Error" << error;
         }
 
+        const QString winUserName = QString::fromStdString(Tool::getWindowsUsername());
+
+        strret = {};
         hr = deskISF->GetDisplayNameOf(pidlItem, SHGDN_FORPARSING, &strret);
         if (SUCCEEDED(hr)) {
-            StrRetToBufW(&strret, pidlItem, szParsingPath, MAX_PATH);
-            if (QString::fromWCharArray(szName) == QString::fromStdString(Tool::getWindowsUsername())) {
+            parsingPath = strRetToQString(&strret, pidlItem);
+            if (displayName == winUserName) {
                 i.path = "::{59031a47-3f72-44a7-89c5-5595fe6b30ee}";
             } else {
-                i.path = QString::fromWCharArray(szParsingPath);
+                i.path = stripWin32ExtendedPrefix(parsingPath);
             }
         }
 
-        hr = deskISF->GetDisplayNameOf(pidlItem, SHGDN_NORMAL | SHGDN_INFOLDER, &strret);
-        if (SUCCEEDED(hr)) {
-            StrRetToBufW(&strret, pidlItem, szPath, MAX_PATH);
-        }
-
+        const std::wstring wParsingPath = parsingPath.toStdWString();
         std::wstring shortcutTargetPath;
         std::wstring shortcutTargetDisplayName;
-        if (ResolveShortcutTarget(szParsingPath, shortcutTargetPath, shortcutTargetDisplayName)) {
+        if (!wParsingPath.empty() && ResolveShortcutTarget(wParsingPath.c_str(), shortcutTargetPath, shortcutTargetDisplayName)) {
             i.shortcutTargetPath = QString::fromStdWString(shortcutTargetPath);
             i.shortcutTargetDisplayName = QString::fromStdWString(shortcutTargetDisplayName);
             const wchar_t* targetSpecialSource = !shortcutTargetPath.empty()
@@ -737,15 +780,15 @@ QVector<IconItem> CSystemApi::GetDesktopPIDLItems()
         }
         ILFree(pidlItem);
 
-        if (i.pidl_p && QString::fromWCharArray(szName) != QString::fromStdString(Tool::getWindowsUsername())) {
+        if (i.pidl_p && displayName != winUserName) {
             std::wstring resolvedItemPath;
             std::wstring resolvedItemDisplayName;
             if (FillTargetNamesFromPidl(i.pidl_p, resolvedItemPath, resolvedItemDisplayName) && !resolvedItemPath.empty()) {
-                i.path = QString::fromStdWString(resolvedItemPath);
+                i.path = stripWin32ExtendedPrefix(QString::fromStdWString(resolvedItemPath));
             }
         }
 
-        i.specialFolder = getFolderTypeFromName(IsCurrentUserFolderPath(szParsingPath) ? L_USER_FOLDER : szParsingPath);
+        i.specialFolder = getFolderTypeFromName(IsCurrentUserFolderPath(wParsingPath.c_str()) ? L_USER_FOLDER : wParsingPath.c_str());
         
         QString searchName = i.name.trimmed().toLower();
         if (posMap.contains(searchName)) {
@@ -990,6 +1033,154 @@ bool CSystemApi::MoveFiles(const QStringList& filePaths, const QString& destDir)
     return SUCCEEDED(hr) && !operationsAborted;
 }
 
+bool CSystemApi::RenameItem(const QString& oldPath, const QString& newFileName, HWND ownerHwnd, QString* errorMessage)
+{
+    if (errorMessage) {
+        errorMessage->clear();
+    }
+
+    const QString oldNative = stripWin32ExtendedPrefix(QDir::toNativeSeparators(oldPath));
+    const QString newName = newFileName.trimmed();
+    if (oldNative.isEmpty() || newName.isEmpty()) {
+        return false;
+    }
+
+    const HRESULT initHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    if (FAILED(initHr) && initHr != RPC_E_CHANGED_MODE) {
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("初始化系统文件组件失败");
+        }
+        return false;
+    }
+    const bool shouldUninitialize = SUCCEEDED(initHr);
+    auto uninitCom = [&]() {
+        if (shouldUninitialize) {
+            CoUninitialize();
+        }
+    };
+
+    wil::com_ptr_nothrow<IFileOperation> fileOperation;
+    HRESULT hr = CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_PPV_ARGS(&fileOperation));
+    if (FAILED(hr) || !fileOperation) {
+        uninitCom();
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("无法创建系统文件操作对象");
+        }
+        return false;
+    }
+
+    if (ownerHwnd) {
+        fileOperation->SetOwnerWindow(ownerHwnd);
+    }
+
+    hr = fileOperation->SetOperationFlags(FOF_ALLOWUNDO);
+    if (FAILED(hr)) {
+        uninitCom();
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("配置重命名操作失败");
+        }
+        return false;
+    }
+
+    auto tryRescueExtendedPathRename = [&]() -> bool {
+        if (oldNative.size() < MAX_PATH) {
+            return false;
+        }
+        const QString parentDir = QDir::toNativeSeparators(QFileInfo(oldNative).absolutePath());
+        const QString newFullNative = QDir::toNativeSeparators(QDir(parentDir).filePath(newName));
+        if (newFullNative.size() >= MAX_PATH) {
+            if (errorMessage) {
+                *errorMessage = QStringLiteral("目标路径仍然过长，请继续缩短文件名后重试");
+            }
+            return false;
+        }
+
+        const std::wstring wNewFull = newFullNative.toStdWString();
+        if (oldNative.compare(newFullNative, Qt::CaseInsensitive) != 0 &&
+            GetFileAttributesW(wNewFull.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            if (errorMessage) {
+                *errorMessage = QStringLiteral("目标文件名已存在，请更换其他名称");
+            }
+            return false;
+        }
+
+        const std::wstring extOld = toWin32ExtendedPathIfNeeded(oldNative).toStdWString();
+        if (MoveFileExW(extOld.c_str(), wNewFull.c_str(), 0)) {
+            SHChangeNotify(SHCNE_RENAMEITEM, SHCNF_PATHW, oldNative.toStdWString().c_str(), wNewFull.c_str());
+            return true;
+        }
+
+        const DWORD lastErr = GetLastError();
+        qWarning() << "[SystemApi::RenameItem] MoveFileExW rescue failed for" << oldNative << "->" << newFullNative
+                   << "error:" << lastErr;
+        if (errorMessage) {
+            if (lastErr == ERROR_SHARING_VIOLATION || lastErr == ERROR_LOCK_VIOLATION) {
+                *errorMessage = QStringLiteral("文件正被其他程序占用，请关闭后重试");
+            } else if (lastErr == ERROR_ACCESS_DENIED) {
+                *errorMessage = QStringLiteral("没有权限重命名此文件");
+            } else if (lastErr == ERROR_ALREADY_EXISTS || lastErr == ERROR_FILE_EXISTS) {
+                *errorMessage = QStringLiteral("目标文件名已存在，请更换其他名称");
+            } else {
+                *errorMessage = QStringLiteral("重命名失败，错误代码 %1").arg(lastErr);
+            }
+        }
+        return false;
+    };
+
+    // Pre-existing extended-length (>= MAX_PATH) items are rejected by IFileOperation::RenameItem
+    if (oldNative.size() >= MAX_PATH) {
+        const bool rescued = tryRescueExtendedPathRename();
+        uninitCom();
+        return rescued;
+    }
+
+    wil::com_ptr_nothrow<IShellItem> sourceItem;
+    hr = SHCreateItemFromParsingName(oldNative.toStdWString().c_str(), nullptr, IID_PPV_ARGS(&sourceItem));
+    if (FAILED(hr) || !sourceItem) {
+        qWarning() << "[SystemApi::RenameItem] SHCreateItemFromParsingName failed for" << oldNative
+                   << "hr:" << QStringLiteral("0x%1").arg(static_cast<quint32>(hr), 8, 16, QLatin1Char('0'));
+        uninitCom();
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("无法访问目标文件，请检查路径是否存在或是否被占用");
+        }
+        return false;
+    }
+
+    hr = fileOperation->RenameItem(sourceItem.get(), newName.toStdWString().c_str(), nullptr);
+    if (FAILED(hr)) {
+        qWarning() << "[SystemApi::RenameItem] IFileOperation::RenameItem failed for" << oldNative
+                   << "newName:" << newName
+                   << "hr:" << QStringLiteral("0x%1").arg(static_cast<quint32>(hr), 8, 16, QLatin1Char('0'));
+        uninitCom();
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("提交重命名请求失败");
+        }
+        return false;
+    }
+
+    hr = fileOperation->PerformOperations();
+    BOOL operationsAborted = FALSE;
+    const HRESULT abortHr = fileOperation->GetAnyOperationsAborted(&operationsAborted);
+    uninitCom();
+
+    if (SUCCEEDED(hr) && SUCCEEDED(abortHr) && !operationsAborted) {
+        return true;
+    }
+
+    if (FAILED(hr)) {
+        qWarning() << "[SystemApi::RenameItem] IFileOperation::PerformOperations failed for" << oldNative
+                   << "newName:" << newName
+                   << "hr:" << QStringLiteral("0x%1").arg(static_cast<quint32>(hr), 8, 16, QLatin1Char('0'))
+                   << "aborted:" << operationsAborted;
+    }
+
+    if (errorMessage && !operationsAborted && hr != COPYENGINE_E_USER_CANCELLED && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+        *errorMessage = QStringLiteral("重命名失败，请检查文件名是否合法或文件是否正被占用");
+    }
+    return false;
+}
+
 bool CSystemApi::DeleteFileToRecycleBin(const QString& filePath, bool confirm)
 {
     std::wstring wPath = filePath.toStdWString();
@@ -1029,7 +1220,7 @@ PathType CSystemApi::GetPathType(const QString& filePath)
         return DirectoryPath;
     }
 
-    std::wstring wPath = filePath.toStdWString();
+    std::wstring wPath = toWin32ExtendedPathIfNeeded(filePath).toStdWString();
     DWORD attributes = GetFileAttributesW(wPath.c_str());
     if (attributes == INVALID_FILE_ATTRIBUTES) {
         return InvalidPath;
@@ -1083,28 +1274,57 @@ void CSystemApi::File_RightMenuOperations(const QString& filePath, File_RightMen
     ShellExecuteExW(&shell);
 }
 
-HBITMAP CSystemApi::GetShellThumbnail(const QString& path, int width, int height)
+static HBITMAP getShellImageBitmap(const QString& path, int width, int height, SIIGBF flags)
 {
-    if (path.isEmpty()) return NULL;
+    if (path.isEmpty()) {
+        return NULL;
+    }
 
+    const HRESULT initHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    if (FAILED(initHr) && initHr != RPC_E_CHANGED_MODE) {
+        return NULL;
+    }
+    const bool shouldUninit = SUCCEEDED(initHr);
+    auto uninitCom = [&]() {
+        if (shouldUninit) {
+            CoUninitialize();
+        }
+    };
+
+    const QString nativePath = stripWin32ExtendedPrefix(QDir::toNativeSeparators(path));
     wil::com_ptr_nothrow<IShellItem> shellItem;
-    HRESULT hr = SHCreateItemFromParsingName(path.toStdWString().c_str(), nullptr, IID_PPV_ARGS(&shellItem));
-    if (FAILED(hr)) return NULL;
+    HRESULT hr = SHCreateItemFromParsingName(nativePath.toStdWString().c_str(), nullptr, IID_PPV_ARGS(&shellItem));
+    if (FAILED(hr) || !shellItem) {
+        uninitCom();
+        return NULL;
+    }
 
     wil::com_ptr_nothrow<IShellItemImageFactory> imageFactory;
     hr = shellItem->QueryInterface(IID_PPV_ARGS(&imageFactory));
-    if (FAILED(hr)) {
+    if (FAILED(hr) || !imageFactory) {
+        uninitCom();
         return NULL;
     }
 
     SIZE size = { width, height };
     HBITMAP hBitmap = NULL;
-    hr = imageFactory->GetImage(size, SIIGBF_RESIZETOFIT, &hBitmap);
+    hr = imageFactory->GetImage(size, flags, &hBitmap);
+    uninitCom();
 
     if (SUCCEEDED(hr) && hBitmap) {
         return hBitmap;
     }
     return NULL;
+}
+
+HBITMAP CSystemApi::GetShellThumbnail(const QString& path, int width, int height)
+{
+    return getShellImageBitmap(path, width, height, SIIGBF_RESIZETOFIT);
+}
+
+HBITMAP CSystemApi::GetShellThumbnailOnly(const QString& path, int width, int height)
+{
+    return getShellImageBitmap(path, width, height, static_cast<SIIGBF>(SIIGBF_THUMBNAILONLY | SIIGBF_RESIZETOFIT));
 }
 
 int OpenCLSID(const QString& clsidStr)

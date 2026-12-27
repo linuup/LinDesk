@@ -325,9 +325,18 @@ static QImage composeVideoFrameForViewport(const QImage& rawFrame,
                                            const QSize& targetSize,
                                            const QString& scaling,
                                            int blurPercent,
-                                           int dimmingPercent)
+                                           int dimmingPercent,
+                                           QImage* reusableCanvas = nullptr)
 {
     if (rawFrame.isNull() || !targetSize.isValid() || targetSize.width() <= 0 || targetSize.height() <= 0) {
+        return rawFrame;
+    }
+
+    const QString mode = scaling.trimmed().toLower();
+    const bool sizeMatches = (rawFrame.size() == targetSize);
+
+    // Zero-copy fast path: no blur, no dimming, exact viewport resolution match
+    if (blurPercent <= 0 && dimmingPercent <= 0 && sizeMatches) {
         return rawFrame;
     }
 
@@ -335,15 +344,12 @@ static QImage composeVideoFrameForViewport(const QImage& rawFrame,
     // Fast multi-scale perceptual blur approximation when blurPercent > 0
     if (blurPercent > 0) {
         const qreal t = qBound(0, blurPercent, 100) / 100.0;
-        // Non-linear perceptual curve (power of 1.8) matching the UI slider:
-        // subtle at 10~20%, balanced frosted glass at 40~60%, deep blur at 80~100%
         const qreal curved = std::pow(t, 1.8);
         const int factor = qBound(2, qRound(2.0 + curved * 10.0), 12);
         const QSize smallSize(qMax(16, working.width() / factor), qMax(9, working.height() / factor));
         QImage blurred = working.scaled(smallSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                                 .scaled(working.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
-        // Alpha blend between crisp original and blurred image for buttery-smooth transition at low percentages
         const qreal blurAlpha = qBound(0.0, curved * 1.6, 1.0);
         if (blurAlpha < 0.99) {
             if (working.format() != QImage::Format_ARGB32_Premultiplied) {
@@ -358,14 +364,30 @@ static QImage composeVideoFrameForViewport(const QImage& rawFrame,
         }
     }
 
-    QImage canvas(targetSize, QImage::Format_ARGB32_Premultiplied);
-    canvas.fill(Qt::black);
+    QImage localCanvas;
+    QImage* targetCanvas = &localCanvas;
+    if (reusableCanvas) {
+        if (reusableCanvas->size() != targetSize ||
+            reusableCanvas->format() != QImage::Format_ARGB32_Premultiplied ||
+            !reusableCanvas->isDetached()) {
+            *reusableCanvas = QImage(targetSize, QImage::Format_ARGB32_Premultiplied);
+        }
+        targetCanvas = reusableCanvas;
+    } else {
+        localCanvas = QImage(targetSize, QImage::Format_ARGB32_Premultiplied);
+    }
 
-    QPainter p(&canvas);
-    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    if (mode == QStringLiteral("contain")) {
+        targetCanvas->fill(Qt::black);
+    }
 
-    const QString mode = scaling.trimmed().toLower();
-    if (mode == QStringLiteral("fill")) {
+    QPainter p(targetCanvas);
+    p.setCompositionMode(QPainter::CompositionMode_Source);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, !sizeMatches);
+
+    if (sizeMatches && mode != QStringLiteral("contain")) {
+        p.drawImage(0, 0, working);
+    } else if (mode == QStringLiteral("fill")) {
         p.drawImage(QRect(QPoint(0, 0), targetSize), working);
     } else if (mode == QStringLiteral("contain")) {
         const QSize scaled = working.size().scaled(targetSize, Qt::KeepAspectRatio);
@@ -381,11 +403,12 @@ static QImage composeVideoFrameForViewport(const QImage& rawFrame,
     }
 
     if (dimmingPercent > 0) {
+        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
         const int alpha = qBound(0, (dimmingPercent * 255) / 100, 235);
         p.fillRect(QRect(QPoint(0, 0), targetSize), QColor(0, 0, 0, alpha));
     }
     p.end();
-    return canvas;
+    return *targetCanvas;
 }
 
 class WinMmAudioOut {
@@ -905,6 +928,8 @@ void WinMfVideoEngine::startDesktopVideo(const QString& instanceId,
         }
 
         WinMmAudioOut audioOut;
+        QImage reusableCanvases[2];
+        int canvasIndex = 0;
         if (audioRate > 0 && audioChannels > 0 && audioStreamIdx != (DWORD)-1) {
             audioOut.open(audioRate, audioChannels);
         }
@@ -993,12 +1018,15 @@ void WinMfVideoEngine::startDesktopVideo(const QString& instanceId,
                 const QSize renderSize = (currentViewport.isValid() && currentViewport.width() > 100)
                     ? currentViewport.size()
                     : QSize(1920, 1080);
+                QImage& targetCanvas = reusableCanvases[canvasIndex];
+                canvasIndex ^= 1;
                 const QImage composed = composeVideoFrameForViewport(
                     rawImg,
                     renderSize,
                     currentScaling,
                     m_desktopBlur.load(),
-                    m_desktopDimming.load());
+                    m_desktopDimming.load(),
+                    &targetCanvas);
 
                 if (onFrameCallback && !composed.isNull()) {
                     onFrameCallback(instanceId, currentViewport, composed);
@@ -1491,12 +1519,12 @@ void WidgetManager::setWallpaperSuspended(bool suspended)
             renderActiveImageWallpaper();
         }
     }
-    if (!m_activeWallpaperId.isEmpty()) {
-        auto* osr = m_osrBrowsers.value(m_activeWallpaperId, nullptr);
-        if (osr) {
+    for (auto it = m_osrBrowsers.constBegin(); it != m_osrBrowsers.constEnd(); ++it) {
+        if (auto* osr = it.value()) {
             osr->setVisible(!suspended);
         }
     }
+    updateSystemInfoPollSchedule();
 }
 
 void WidgetManager::setWallpaperFramerate(int fps)

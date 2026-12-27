@@ -41,6 +41,11 @@ CefManager* CefManager::instance()
     return s_instance;
 }
 
+CefManager* CefManager::existingInstance()
+{
+    return s_instance;
+}
+
 CefManager::CefManager(QObject* parent)
     : QObject(parent)
 {
@@ -66,10 +71,25 @@ bool CefManager::isCefAvailable() const
 
 #ifdef LINDESK_HAS_CEF
 #include <include/cef_scheme.h>
+#include <include/cef_browser_process_handler.h>
 
-class LinCefApp : public CefApp {
+class LinCefApp : public CefApp, public CefBrowserProcessHandler {
 public:
     LinCefApp() = default;
+
+    CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override {
+        return this;
+    }
+
+    void OnScheduleMessagePumpWork(int64_t delay_ms) override {
+        if (CefManager* mgr = CefManager::existingInstance()) {
+            QMetaObject::invokeMethod(
+                mgr,
+                "scheduleMessagePumpWork",
+                Qt::QueuedConnection,
+                Q_ARG(qint64, static_cast<qint64>(delay_ms)));
+        }
+    }
 
     void OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar) override {
         registrar->AddCustomScheme("linwidget",
@@ -437,6 +457,7 @@ bool CefManager::initialize(QString* errorMessage)
 
     settings.windowless_rendering_enabled = 1;
     settings.multi_threaded_message_loop = 0; // Single UI thread cooperative loop
+    settings.external_message_pump = 1;       // Event-driven OnScheduleMessagePumpWork dispatch
     settings.no_sandbox = 1;
     settings.command_line_args_disabled = 0;
     settings.background_color = 0x00000000; // Transparent default ARGB
@@ -606,28 +627,71 @@ void CefManager::shutdown()
 void CefManager::doMessageLoopWork()
 {
 #ifdef LINDESK_HAS_CEF
-    if (m_initialized) {
-        CefDoMessageLoopWork();
+    if (!m_initialized) {
+        return;
+    }
+    if (m_inMessageLoopWork) {
+        m_reentrancyDetected = true;
+        return;
+    }
+
+    m_inMessageLoopWork = true;
+    m_reentrancyDetected = false;
+    CefDoMessageLoopWork();
+    m_inMessageLoopWork = false;
+
+    if (m_reentrancyDetected) {
+        m_reentrancyDetected = false;
+        scheduleMessagePumpWork(0);
     }
 #endif
 }
 
 void CefManager::scheduleMessagePumpWork(qint64 delayMs)
 {
-    Q_UNUSED(delayMs);
+    if (!m_initialized || !m_pumpWorkTimer) {
+        return;
+    }
+    if (m_inMessageLoopWork) {
+        m_reentrancyDetected = true;
+        return;
+    }
+
+    if (delayMs <= 0) {
+        m_pumpWorkTimer->setTimerType(Qt::CoarseTimer);
+        m_pumpWorkTimer->start(0);
+        return;
+    }
+
+    const int clampedDelay = static_cast<int>(qBound<qint64>(1, delayMs, 1000));
+    if (!m_pumpWorkTimer->isActive() || clampedDelay < m_pumpWorkTimer->remainingTime()) {
+        m_pumpWorkTimer->setTimerType(clampedDelay < 20 ? Qt::PreciseTimer : Qt::CoarseTimer);
+        m_pumpWorkTimer->start(clampedDelay);
+    }
 }
 
 void CefManager::startMessageLoopPump()
 {
     if (!m_pumpWorkTimer) {
         m_pumpWorkTimer = new QTimer(this);
-        m_pumpWorkTimer->setTimerType(Qt::PreciseTimer);
-        m_pumpWorkTimer->setInterval(8); // 120Hz high-precision cooperative dispatch
+        m_pumpWorkTimer->setSingleShot(true);
+        m_pumpWorkTimer->setTimerType(Qt::CoarseTimer);
         connect(m_pumpWorkTimer, &QTimer::timeout, this, [this]() {
             doMessageLoopWork();
         });
     }
-    m_pumpWorkTimer->start();
+    if (!m_idleWatchdogTimer) {
+        m_idleWatchdogTimer = new QTimer(this);
+        m_idleWatchdogTimer->setTimerType(Qt::CoarseTimer);
+        m_idleWatchdogTimer->setInterval(250);
+        connect(m_idleWatchdogTimer, &QTimer::timeout, this, [this]() {
+            if (!m_pumpWorkTimer || !m_pumpWorkTimer->isActive()) {
+                doMessageLoopWork();
+            }
+        });
+    }
+    m_idleWatchdogTimer->start();
+    scheduleMessagePumpWork(0);
 }
 
 void CefManager::stopMessageLoopPump()

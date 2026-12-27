@@ -635,10 +635,6 @@
         <translation></translation>
     </message>
     <message>
-        <source>Live Wallpaper &amp; Studio (LinDesk Hub)</source>
-        <translation></translation>
-    </message>
-    <message>
         <source>Wallpaper Studio &amp; Hub Center</source>
         <translation></translation>
     </message>
@@ -649,6 +645,10 @@
     <message>
         <source>Open Studio</source>
         <translation></translation>
+    </message>
+    <message>
+        <source>LinDesk Hub</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -773,11 +773,11 @@
     </message>
     <message>
         <source>Minimize to Tray</source>
-        <translation>Minimize to Tray</translation>
+        <translation type="vanished">Minimize to Tray</translation>
     </message>
     <message>
         <source>Keep LinDesk running in the system tray when the window closes.</source>
-        <translation>Keep LinDesk running in the system tray when the window closes.</translation>
+        <translation type="vanished">Keep LinDesk running in the system tray when the window closes.</translation>
     </message>
     <message>
         <source>Restart Required</source>
@@ -829,7 +829,7 @@
     </message>
     <message>
         <source>Later</source>
-        <translation></translation>
+        <translation>Later</translation>
     </message>
     <message>
         <source>Tip: You can find more settings in each section. Explore the categories above to personalize your LinDesk experience.</source>
@@ -848,8 +848,16 @@
         <translation></translation>
     </message>
     <message>
-        <source>Configure live wallpapers, desktop widgets, and runtime.</source>
-        <translation></translation>
+        <source>Show System Tray Icon</source>
+        <translation>Show System Tray Icon</translation>
+    </message>
+    <message>
+        <source>Display the LinDesk icon in the bottom-right system tray. When disabled, the icon stays hidden and only appears temporarily if a desktop layer anomaly is detected.</source>
+        <translation>Display the LinDesk icon in the bottom-right system tray. When disabled, the icon stays hidden and only appears temporarily if a desktop layer anomaly is detected.</translation>
+    </message>
+    <message>
+        <source>Configure LinDesk Hub, desktop widgets, and runtime.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -983,7 +991,7 @@
     </message>
     <message>
         <source>LinDesk is still running in the system tray.</source>
-        <translation>LinDesk is still running in the system tray.</translation>
+        <translation type="vanished">LinDesk is still running in the system tray.</translation>
     </message>
     <message>
         <source>Desktop Manager Conflict Detected</source>
@@ -999,31 +1007,143 @@
     </message>
     <message>
         <source>Please close the third-party desktop management software to avoid desktop display conflicts.</source>
-        <translation>Please close the third-party desktop management software to avoid desktop display conflicts.</translation>
+        <translation type="vanished">Please close the third-party desktop management software to avoid desktop display conflicts.</translation>
     </message>
     <message>
         <source>OK</source>
-        <translation>OK</translation>
+        <translation type="vanished">OK</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation type="obsolete">Cancel</translation>
     </message>
     <message>
-        <source>Restore Desktop</source>
-        <translation></translation>
-    </message>
-    <message>
         <source>Open Settings</source>
-        <translation></translation>
-    </message>
-    <message>
-        <source>Desktop Settings</source>
-        <translation></translation>
+        <translation>Open Settings</translation>
     </message>
     <message>
         <source>LinDesk is running in the background. Right-click here to restore or exit.</source>
-        <translation></translation>
+        <translation>LinDesk is running in the background. Right-click here to restore or exit.</translation>
+    </message>
+    <message>
+        <source>Restore Desktop Layer</source>
+        <translation>Restore Desktop Layer</translation>
+    </message>
+    <message>
+        <source>Refresh Desktop</source>
+        <translation>Refresh Desktop</translation>
+    </message>
+    <message>
+        <source>Hide Desktop Icons &amp; Boxes</source>
+        <translation type="vanished">Hide Desktop Icons &amp; Boxes</translation>
+    </message>
+    <message>
+        <source>New Box</source>
+        <translation>New Box</translation>
+    </message>
+    <message>
+        <source>Wallpaper &amp; Widget Studio</source>
+        <translation type="vanished">Wallpaper &amp; Widget Studio</translation>
+    </message>
+    <message>
+        <source>Hide Tray Icon</source>
+        <translation>Hide Tray Icon</translation>
+    </message>
+    <message>
+        <source>Restart LinDesk</source>
+        <translation>Restart LinDesk</translation>
+    </message>
+    <message>
+        <source>Desktop layer restored and refreshed.</source>
+        <translation>Desktop layer restored and refreshed.</translation>
+    </message>
+    <message>
+        <source>Tray icon hidden. You can re-enable it in Settings &gt; General.</source>
+        <translation>Tray icon hidden. You can re-enable it in Settings &gt; General.</translation>
+    </message>
+    <message>
+        <source>Layer Anomaly · Repair Now</source>
+        <translation>Layer Anomaly · Repair Now</translation>
+    </message>
+    <message>
+        <source>Show Desktop Icons &amp; Boxes</source>
+        <translation type="vanished">Show Desktop Icons &amp; Boxes</translation>
+    </message>
+    <message>
+        <source>LinDesk - Desktop layer anomaly detected. Click to repair.</source>
+        <translation>LinDesk - Desktop layer anomaly detected. Click to repair.</translation>
+    </message>
+    <message>
+        <source>The LinDesk desktop host window is currently hidden or minimized.</source>
+        <translation>The LinDesk desktop host window is currently hidden or minimized.</translation>
+    </message>
+    <message>
+        <source>The desktop parent container was detached or recreated by Windows Explorer.</source>
+        <translation>The desktop parent container was detached or recreated by Windows Explorer.</translation>
+    </message>
+    <message>
+        <source>The desktop parent container changed unexpectedly (%1).</source>
+        <translation>The desktop parent container changed unexpectedly (%1).</translation>
+    </message>
+    <message>
+        <source>The Windows native desktop layer moved above LinDesk.</source>
+        <translation>The Windows native desktop layer moved above LinDesk.</translation>
+    </message>
+    <message>
+        <source>Another desktop window (%1) is covering the LinDesk layer.</source>
+        <translation>Another desktop window (%1) is covering the LinDesk layer.</translation>
+    </message>
+    <message>
+        <source>Another desktop program (%1 / %2) is covering the LinDesk layer.</source>
+        <translation>Another desktop program (%1 / %2) is covering the LinDesk layer.</translation>
+    </message>
+    <message>
+        <source>LinDesk Desktop Layer Anomaly</source>
+        <translation>LinDesk Desktop Layer Anomaly</translation>
+    </message>
+    <message>
+        <source>LinDesk detected a desktop layer anomaly and temporarily enabled the system tray icon so you can restore or manage the desktop.</source>
+        <translation>LinDesk detected a desktop layer anomaly and temporarily enabled the system tray icon so you can restore or manage the desktop.</translation>
+    </message>
+    <message>
+        <source>Desktop Layer Anomaly Detected</source>
+        <translation>Desktop Layer Anomaly Detected</translation>
+    </message>
+    <message>
+        <source>LinDesk detected that its desktop layer is currently obscured or detached.</source>
+        <translation>LinDesk detected that its desktop layer is currently obscured or detached.</translation>
+    </message>
+    <message>
+        <source>Because the system tray icon is set to hidden, LinDesk has temporarily shown the tray icon in the bottom-right corner for quick recovery.</source>
+        <translation>Because the system tray icon is set to hidden, LinDesk has temporarily shown the tray icon in the bottom-right corner for quick recovery.</translation>
+    </message>
+    <message>
+        <source>Restore Desktop Now</source>
+        <translation>Restore Desktop Now</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Later</translation>
+    </message>
+    <message>
+        <source>Another desktop window is conflicting with LinDesk. The system tray icon has been temporarily shown for recovery.</source>
+        <translation>Another desktop window is conflicting with LinDesk. The system tray icon has been temporarily shown for recovery.</translation>
+    </message>
+    <message>
+        <source>Please close the third-party desktop management software or click Restore Desktop Now to bring LinDesk back to the top.</source>
+        <translation>Please close the third-party desktop management software or click Restore Desktop Now to bring LinDesk back to the top.</translation>
+    </message>
+    <message>
+        <source>The bottom-right system tray icon has been temporarily enabled while this conflict exists.</source>
+        <translation>The bottom-right system tray icon has been temporarily enabled while this conflict exists.</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Dismiss</translation>
+    </message>
+    <message>
+        <source>LinDesk Hub</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2227,7 +2347,7 @@
         <translation type="vanished">New Timer</translation>
     </message>
     <message>
-        <source>Live Wallpaper &amp; Studio...</source>
+        <source>LinDesk Hub</source>
         <translation></translation>
     </message>
 </context>

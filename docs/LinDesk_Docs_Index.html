@@ -66,6 +66,7 @@
 <div class="wrap">
 <nav class="doc-nav">
     <a href="LinDesk_Docs_Index.html" class="active">文档中心</a>
+    <a href="release-notes.md">发布日志</a>
     <a href="LinDesk_Product_Intro.html">产品介绍</a>
     <a href="LinDesk_Module_Guide.html">模块介绍</a>
     <a href="LinDesk_Architecture_Guide.html">架构指南</a>
@@ -77,23 +78,25 @@
 <header class="doc-head">
   <h1>LinDesk 文档中心</h1>
   <div class="meta">
-    <span>docs 目录索引与导航</span>
-    <span>更新：2026-11-02</span>
+    <span>目录索引与架构导航</span>
+    <span>版本：v2.1.1</span>
+    <span>更新时间：2026-11-22</span>
   </div>
 </header>
 
 <section>
   <h2>1. 建议的阅读路径</h2>
-  <p>按读者角色进入对应文档：</p>
+  <p>按读者角色与工作目标进入对应文档：</p>
   <ul>
-    <li><strong>不了解 LinDesk 是什么</strong> → <a href="LinDesk_Product_Intro.html">产品介绍</a>（定位、功能、技术栈与形态）。</li>
-    <li><strong>要了解代码结构与模块职责</strong> → <a href="LinDesk_Module_Guide.html">模块介绍</a>（src 下各模块职责、关键类、依赖关系、构建目标）。</li>
-    <li><strong>要理解渲染与底座系统架构</strong> → <a href="LinDesk_Architecture_Guide.html">架构指南</a>（CEF OSR 版统一绘制管线、WorkerW 嵌入、持久化数据流）。</li>
-    <li><strong>要查全局任务进度与待办</strong> → <a href="LinDesk_Todo.html">任务清单</a>（单一真实来源：底座冷启动、右键菜单、核心人机工学体验与小组件全景待办）。</li>
-    <li><strong>要深入小组件系统 (LinWidget)</strong>：
+    <li><strong>查看版本发布历史与更新记录</strong> → <a href="release-notes.md">发布日志</a>，汇总各里程碑版本特性、体验重构与修复细节。</li>
+    <li><strong>了解 LinDesk 整体定位与产品形态</strong> → <a href="LinDesk_Product_Intro.html">产品介绍</a>，涵盖定位、功能全景、技术栈与形态。</li>
+    <li><strong>了解代码结构与模块职责</strong> → <a href="LinDesk_Module_Guide.html">模块介绍</a>，详述源码各模块职责、关键类、依赖关系与构建目标。</li>
+    <li><strong>理解渲染与底座系统架构</strong> → <a href="LinDesk_Architecture_Guide.html">架构指南</a>，涵盖统一绘制管线、桌面嵌入机制与持久化数据流。</li>
+    <li><strong>查询全局任务进度与待办</strong> → <a href="LinDesk_Todo.html">任务清单</a>，覆盖底座启动、右键菜单、核心人机工学体验与小组件全景待办。</li>
+    <li><strong>深入小组件系统与动态壁纸体系</strong>：
       <ul>
-        <li><strong>平台架构与交互体系</strong> → <a href="LinDesk_Widget_Platform_Plan.html">组件平台方案</a>（单进程动态加载、三层交互仲裁、Ctrl 尺寸缩放体系、市场与沙箱）</li>
-        <li><strong>开发手册与原生 API 速查</strong> → <a href="LinWidget_Protocol.html">组件通信协议</a>（Manifest 规范、window.LinDesk 原生能力速查、极客工作流）</li>
+        <li><strong>平台架构与交互体系</strong> → <a href="LinDesk_Widget_Platform_Plan.html">组件平台方案</a>，涵盖单进程动态加载、三层交互仲裁、尺寸缩放体系与沙箱安全。</li>
+        <li><strong>开发手册与原生能力速查</strong> → <a href="LinWidget_Protocol.html">组件通信协议</a>，涵盖包清单规范、原生注入接口速查与极客调试流。</li>
       </ul>
     </li>
   </ul>
@@ -103,31 +106,32 @@
   <h2>2. 文档清单</h2>
   <div class="tbl-scroll">
   <table>
-    <colgroup><col style="width:32%"><col style="width:38%"><col style="width:16%"><col style="width:14%"></colgroup>
-    <tr><th>文档</th><th>定位</th><th>状态</th><th>读者</th></tr>
-    <tr><td><a href="LinDesk_Docs_Index.html">LinDesk_Docs_Index.html</a></td><td>文档中心：阅读路径 + 文档清单（本页）</td><td><span class="tag current">当前</span></td><td>所有人</td></tr>
-    <tr><td><a href="LinDesk_Product_Intro.html">LinDesk_Product_Intro.html</a></td><td>产品介绍：定位、核心功能、技术栈、当前状态</td><td><span class="tag current">当前</span></td><td>所有人</td></tr>
-    <tr><td><a href="LinDesk_Module_Guide.html">LinDesk_Module_Guide.html</a></td><td>模块介绍：src 下各模块职责、关键类、依赖关系、构建目标</td><td><span class="tag current">当前</span></td><td>开发者</td></tr>
-    <tr><td><a href="LinDesk_Architecture_Guide.html">LinDesk_Architecture_Guide.html</a></td><td>架构指南：桌面底座、统一绘制管线、LinWidget 组件系统、消息桥现状、持久化</td><td><span class="tag current">当前</span></td><td>开发者</td></tr>
-    <tr><td><a href="LinDesk_Todo.html">LinDesk_Todo.html</a></td><td>全局任务清单：单一真实来源，整合底座冷启动、右键菜单、组件系统与体验优化全景进度</td><td><span class="tag current">当前</span></td><td>所有人 / 开发者 / 产品</td></tr>
-    <tr><td><a href="LinDesk_Widget_Platform_Plan.html">LinDesk_Widget_Platform_Plan.html</a></td><td>组件系统方案：纯 Web 桌面容器 · 统一 .lw 规范与 Wallpapers/LinWidgets 物理分流、Chromium 域隔离本地存储、window.LinDesk 极简原生能力、壁纸工坊与 Hub 中心、P0-P2 落地总表</td><td><span class="tag current">当前</span></td><td>所有人 / 开发者</td></tr>
-    <tr><td><a href="LinWidget_Protocol.html">LinWidget_Protocol.html</a></td><td>组件开发规范与原生 API 手册：window.LinDesk 原生系统能力速查、Manifest 规范、物理级安全限制与极客本地调试流</td><td><span class="tag current">当前</span></td><td>组件创作者 / 前端开发者</td></tr>
+    <colgroup><col style="width:28%"><col style="width:42%"><col style="width:14%"><col style="width:16%"></colgroup>
+    <tr><th>文档</th><th>定位</th><th>状态</th><th>适用读者</th></tr>
+    <tr><td><a href="LinDesk_Docs_Index.html">LinDesk_Docs_Index.html</a></td><td>文档中心，阅读路径与文档清单索引</td><td><span class="tag current">当前</span></td><td>所有人</td></tr>
+    <tr><td><a href="release-notes.md">release-notes.md</a></td><td>版本更新日志，记录历史与最新发布版本变更项</td><td><span class="tag current">当前</span></td><td>所有人 / 开发者</td></tr>
+    <tr><td><a href="LinDesk_Product_Intro.html">LinDesk_Product_Intro.html</a></td><td>产品介绍，定位、核心功能、技术栈与运行状态</td><td><span class="tag current">当前</span></td><td>所有人</td></tr>
+    <tr><td><a href="LinDesk_Module_Guide.html">LinDesk_Module_Guide.html</a></td><td>模块介绍，源码下各模块职责、关键类、依赖关系与构建目标</td><td><span class="tag current">当前</span></td><td>开发者</td></tr>
+    <tr><td><a href="LinDesk_Architecture_Guide.html">LinDesk_Architecture_Guide.html</a></td><td>架构指南，桌面底座、统一绘制管线、组件系统与持久化</td><td><span class="tag current">当前</span></td><td>开发者</td></tr>
+    <tr><td><a href="LinDesk_Todo.html">LinDesk_Todo.html</a></td><td>全局任务清单，整合底座启动、右键菜单、组件系统与体验优化全景进度</td><td><span class="tag current">当前</span></td><td>所有人 / 开发者 / 产品</td></tr>
+    <tr><td><a href="LinDesk_Widget_Platform_Plan.html">LinDesk_Widget_Platform_Plan.html</a></td><td>组件系统方案，纯网页桌面容器、包分流规范、原生扩展能力与壁纸工坊</td><td><span class="tag current">当前</span></td><td>所有人 / 开发者</td></tr>
+    <tr><td><a href="LinWidget_Protocol.html">LinWidget_Protocol.html</a></td><td>组件开发规范与原生接口手册，原生能力速查、清单规范与极客调试流</td><td><span class="tag current">当前</span></td><td>组件创作者 / 前端开发者</td></tr>
   </table>
   </div>
-  <p class="note">历史文档（旧 WebView2 架构指南、CEF POC 与改造规划、核心体验方案、三层交互设计 <code>LinDesk_Three_Tier_Interaction_Design.md</code>、小组件管理与交互方案 <code>LinDesk_Widget_Management_Interaction_Plan.html</code>）已全量落地并归档合并至《架构指南》与《组件平台方案》后安全删除；未完成待办事项已全量收录至 <a href="LinDesk_Todo.html">任务清单</a>；<code>docs/assets/</code> 临时素材目录已清理；<code>docs/_shots/</code> 为自检产物目录，保留。</p>
+  <p class="note">历史过渡方案已全量落地并归档合并至架构指南与组件平台方案后安全删除，未完成待办事项已全量收录至任务清单，测试产物目录按需保留。</p>
 </section>
 
 <section>
   <h2>3. 目录约定</h2>
   <ul>
-    <li><code>docs/_shots/</code>：HTML 文档渲染自检截图与报告（脚本产物，非正式文档）。</li>
-    <li>文档为自包含 HTML 单文件（CSS/JS 内联），可直接用浏览器打开。</li>
-    <li>编号规则：无强制编号，按第 1 节阅读路径组织。</li>
+    <li>测试产物目录用于存放自动化渲染自检输出，不作为正式阅读文档。</li>
+    <li>文档为自包含网页单文件，样式与交互内联，可直接在浏览器中打开浏览。</li>
+    <li>编号规则不设强制编号，按建议阅读路径组织各专业模块。</li>
   </ul>
 </section>
 
 <footer class="doc-foot" style="margin-top:48px;padding-top:14px;border-top:1px solid var(--line-soft);color:var(--text-sub);font-size:13px;">
-  文档中心由只读信息搜集生成；文档状态随代码演进更新。
+  文档中心由工程代码盘点生成，文档状态随工程演进持续更新。
 </footer>
 
 </div>

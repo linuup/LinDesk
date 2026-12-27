@@ -9,58 +9,116 @@
 <body>
   <main class="widget state-ready" id="timerWidget">
     <div class="glass-panel">
-      <!-- Glow ambient background -->
-      <div class="ambient-glow"></div>
-      
-      <!-- Windows 11 Fluent Progress Ring -->
-      <div class="fluent-progress-container">
-        <svg class="fluent-progress-ring" viewBox="0 0 100 100">
-          <circle class="ring-bg" cx="50" cy="50" r="46"></circle>
-          <circle class="ring-progress" id="ringProgress" cx="50" cy="50" r="46"></circle>
-        </svg>
-      </div>
-
-      <!-- Theme/Style Switcher Dots -->
-      <div class="style-switcher">
-        <button class="style-dot active" data-style="neon" title="Neon Style"></button>
-        <button class="style-dot" data-style="fluent" title="Fluent Style"></button>
-      </div>
-      
-      <!-- Top header with theme control -->
+      <!-- Top Status & Sound Bar (Card Mode) -->
       <header class="top-bar">
-        <button id="themeToggle" class="icon-btn" title="Toggle Theme">
-          <svg id="iconSun" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-          <svg id="iconMoon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <div class="status-pill" id="statusPill">
+          <span class="status-dot"></span>
+          <span class="status-text" id="statusText">就绪</span>
+        </div>
+        <button id="soundToggle" class="icon-btn" title="切换结束提示音" aria-label="切换结束提示音">
+          <svg id="iconSoundOn" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconSoundOff" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
         </button>
       </header>
 
-      <!-- Time Display / Input -->
-      <div class="time-container">
-        <input type="text" id="timeInput" class="time-input" value="05:00" spellcheck="false" autocomplete="off" title="Click to edit time" />
+      <!-- Main Stage & Controls Wrapper -->
+      <div class="stage-and-controls">
+        <!-- Progress Ring & Segmented Time Input -->
+        <div class="timer-stage">
+          <div class="progress-ring-wrap">
+            <svg class="progress-ring" viewBox="0 0 120 120">
+              <circle class="ring-bg" cx="60" cy="60" r="54"></circle>
+              <circle class="ring-progress" id="ringProgress" cx="60" cy="60" r="54"></circle>
+            </svg>
+            <div class="time-container" id="timeContainer">
+              <div class="time-editor" id="timeEditor" title="点击分或秒直接输入数字，滚轮微调">
+                <input
+                  type="text"
+                  id="minInput"
+                  class="time-seg"
+                  value="05"
+                  inputmode="numeric"
+                  maxlength="2"
+                  spellcheck="false"
+                  autocomplete="off"
+                  aria-label="分钟"
+                />
+                <span class="time-colon" aria-hidden="true">:</span>
+                <input
+                  type="text"
+                  id="secInput"
+                  class="time-seg"
+                  value="00"
+                  inputmode="numeric"
+                  maxlength="2"
+                  spellcheck="false"
+                  autocomplete="off"
+                  aria-label="秒钟"
+                />
+              </div>
+              <span class="edit-hint" id="editHint">滚轮调时</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls Container -->
+        <div class="controls-container">
+          <button id="resetBtn" class="sub-btn" title="重置计时" aria-label="重置计时" disabled>
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
+
+          <div class="action-btn-wrap">
+            <svg class="action-ring" viewBox="0 0 40 40">
+              <circle class="action-ring-bg" cx="20" cy="20" r="17.5"></circle>
+              <circle class="action-ring-progress" id="actionRingProgress" cx="20" cy="20" r="17.5"></circle>
+            </svg>
+            <button id="actionBtn" class="action-btn" title="开始或暂停" aria-label="开始或暂停">
+              <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+              <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" style="display: none;"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+              <svg id="iconStop" viewBox="0 0 24 24" fill="currentColor" style="display: none;"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- Controls (Play) -->
-      <div class="controls-container">
-        <button id="actionBtn" class="action-btn">
-          <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-          <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-          <svg id="iconStop" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><path d="M6 6h12v12H6z"/></svg>
-        </button>
+      <!-- Capsule Mode Horizontal Quick Presets Bar (Overlaid on Right Click) -->
+      <div id="capsulePresetBar" class="capsule-preset-bar">
+        <button class="capsule-preset-btn" data-time="1">1m</button>
+        <button class="capsule-preset-btn" data-time="3">3m</button>
+        <button class="capsule-preset-btn" data-time="5">5m</button>
+        <button class="capsule-preset-btn" data-time="10">10m</button>
+        <button class="capsule-preset-btn" data-time="25">25m</button>
+        <button class="capsule-preset-btn preset-reset" id="capsuleResetBtn">重置</button>
+        <button class="capsule-preset-btn preset-close" id="capsuleClosePresetBtn" title="关闭">✕</button>
       </div>
     </div>
-    
-    <!-- 右键快捷菜单 -->
+
+    <!-- Light Acrylic Vertical Context Menu (Card / Mini Mode) -->
     <div id="contextMenu" class="context-menu">
-      <div class="menu-item" data-time="1">1 分钟</div>
-      <div class="menu-item" data-time="3">3 分钟</div>
-      <div class="menu-item" data-time="5">5 分钟</div>
-      <div class="menu-item" data-time="10">10 分钟</div>
-      <div class="menu-item" data-time="25">25 分钟 (番茄钟)</div>
+      <div class="menu-header">快捷预设</div>
+      <div class="menu-item" data-time="1"><span>1 分钟</span><span class="menu-sub">01:00</span></div>
+      <div class="menu-item" data-time="3"><span>3 分钟</span><span class="menu-sub">03:00</span></div>
+      <div class="menu-item" data-time="5"><span>5 分钟</span><span class="menu-sub">05:00</span></div>
+      <div class="menu-item" data-time="10"><span>10 分钟</span><span class="menu-sub">10:00</span></div>
+      <div class="menu-item" data-time="15"><span>15 分钟</span><span class="menu-sub">15:00</span></div>
+      <div class="menu-item" data-time="25"><span>25 分钟</span><span class="menu-sub">番茄钟</span></div>
+      <div class="menu-item" data-time="60"><span>60 分钟</span><span class="menu-sub">60:00</span></div>
       <div class="menu-separator"></div>
-      <div class="menu-item" data-time="60">1 小时</div>
+      <div class="menu-item menu-action" id="menuResetItem"><span>重置当前计时</span></div>
     </div>
   </main>
-  
+
   <audio id="timeEndAudio" src="TimeEnd.wav" preload="auto"></audio>
   <script src="script.js"></script>
 </body>

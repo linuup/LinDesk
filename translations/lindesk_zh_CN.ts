@@ -640,10 +640,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Live Wallpaper &amp; Studio (LinDesk Hub)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Wallpaper Studio &amp; Hub Center</source>
         <translation type="unfinished"></translation>
     </message>
@@ -653,6 +649,10 @@
     </message>
     <message>
         <source>Open Studio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>LinDesk Hub</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -770,11 +770,11 @@
     </message>
     <message>
         <source>Minimize to Tray</source>
-        <translation type="unfinished">最小化到托盘</translation>
+        <translation type="obsolete">最小化到托盘</translation>
     </message>
     <message>
         <source>Keep LinDesk running in the system tray when the window closes.</source>
-        <translation type="unfinished">在窗口关闭时保持 LinDesk 在系统托盘中运行。</translation>
+        <translation type="obsolete">在窗口关闭时保持 LinDesk 在系统托盘中运行。</translation>
     </message>
     <message>
         <source>Restart Required</source>
@@ -826,7 +826,7 @@
     </message>
     <message>
         <source>Later</source>
-        <translation type="unfinished">稍后</translation>
+        <translation>稍后处理</translation>
     </message>
     <message>
         <source>Tip: You can find more settings in each section. Explore the categories above to personalize your LinDesk experience.</source>
@@ -845,7 +845,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Configure live wallpapers, desktop widgets, and runtime.</source>
+        <source>Show System Tray Icon</source>
+        <translation>显示系统托盘图标</translation>
+    </message>
+    <message>
+        <source>Display the LinDesk icon in the bottom-right system tray. When disabled, the icon stays hidden and only appears temporarily if a desktop layer anomaly is detected.</source>
+        <translation>在右下角系统托盘常驻显示 LinDesk 图标。关闭后平时完全隐藏，仅在检测到桌面覆盖层级异常时临时浮现提醒。</translation>
+    </message>
+    <message>
+        <source>Configure LinDesk Hub, desktop widgets, and runtime.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -976,7 +984,7 @@ Do you want to re map this box to another folder?</source>
     </message>
     <message>
         <source>Organize Desktop</source>
-        <translation>整理桌面</translation>
+        <translation>一键整理桌面</translation>
     </message>
     <message>
         <source>Keep Windows Layout</source>
@@ -988,31 +996,31 @@ Do you want to re map this box to another folder?</source>
     </message>
     <message>
         <source>Exit</source>
-        <translation>退出</translation>
+        <translation>退出 LinDesk</translation>
     </message>
     <message>
         <source>LinDesk is still running in the system tray.</source>
-        <translation>LinDesk 仍在系统托盘中运行。</translation>
+        <translation type="vanished">LinDesk 仍在系统托盘中运行。</translation>
     </message>
     <message>
         <source>Desktop Manager Conflict Detected</source>
-        <translation>检测到桌面管理器冲突</translation>
+        <translation>检测到桌面管理软件冲突</translation>
     </message>
     <message>
         <source>LinDesk detected another desktop management window under the Windows desktop host.</source>
-        <translation>LinDesk 检测到在 Windows 桌面主机下有另一个桌面管理窗口。</translation>
+        <translation>检测到 Windows 桌面宿主下存在其他桌面管理窗口。</translation>
     </message>
     <message>
         <source>LinDesk detected another desktop management window under the Windows desktop host: %1.</source>
-        <translation>LinDesk 检测到在 Windows 桌面主机下有另一个桌面管理窗口：%1。</translation>
+        <translation>检测到 Windows 桌面宿主下存在其他桌面管理窗口：%1。</translation>
     </message>
     <message>
         <source>Please close the third-party desktop management software to avoid desktop display conflicts.</source>
-        <translation>请关闭第三方桌面管理软件以避免桌面显示冲突。</translation>
+        <translation type="vanished">请关闭第三方桌面管理软件以避免桌面显示冲突。</translation>
     </message>
     <message>
         <source>OK</source>
-        <translation>确定</translation>
+        <translation type="vanished">确定</translation>
     </message>
     <message>
         <source>LinDesk is already running.</source>
@@ -1023,19 +1031,131 @@ Do you want to re map this box to another folder?</source>
         <translation type="obsolete">取消</translation>
     </message>
     <message>
-        <source>Restore Desktop</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Open Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Desktop Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>打开设置中心</translation>
     </message>
     <message>
         <source>LinDesk is running in the background. Right-click here to restore or exit.</source>
+        <translation>LinDesk 正在后台运行，右键点击此处可恢复桌面或退出。</translation>
+    </message>
+    <message>
+        <source>Restore Desktop Layer</source>
+        <translation>恢复桌面层级</translation>
+    </message>
+    <message>
+        <source>Refresh Desktop</source>
+        <translation>刷新桌面</translation>
+    </message>
+    <message>
+        <source>Hide Desktop Icons &amp; Boxes</source>
+        <translation type="vanished">隐藏桌面图标与格子</translation>
+    </message>
+    <message>
+        <source>New Box</source>
+        <translation>新建收纳格</translation>
+    </message>
+    <message>
+        <source>Wallpaper &amp; Widget Studio</source>
+        <translation type="vanished">壁纸与小组件工坊</translation>
+    </message>
+    <message>
+        <source>Hide Tray Icon</source>
+        <translation>隐藏此托盘图标</translation>
+    </message>
+    <message>
+        <source>Restart LinDesk</source>
+        <translation>重启 LinDesk</translation>
+    </message>
+    <message>
+        <source>Desktop layer restored and refreshed.</source>
+        <translation>桌面层级已恢复并刷新。</translation>
+    </message>
+    <message>
+        <source>Tray icon hidden. You can re-enable it in Settings &gt; General.</source>
+        <translation>已隐藏系统托盘图标，可在设置中心的通用页面中重新开启。</translation>
+    </message>
+    <message>
+        <source>Layer Anomaly · Repair Now</source>
+        <translation>桌面层级异常 · 立即修复</translation>
+    </message>
+    <message>
+        <source>Show Desktop Icons &amp; Boxes</source>
+        <translation type="vanished">显示桌面图标与格子</translation>
+    </message>
+    <message>
+        <source>LinDesk - Desktop layer anomaly detected. Click to repair.</source>
+        <translation>LinDesk - 检测到桌面覆盖层级异常，点击立即修复。</translation>
+    </message>
+    <message>
+        <source>The LinDesk desktop host window is currently hidden or minimized.</source>
+        <translation>LinDesk 桌面宿主窗口当前处于隐藏或最小化状态。</translation>
+    </message>
+    <message>
+        <source>The desktop parent container was detached or recreated by Windows Explorer.</source>
+        <translation>桌面父容器已被 Windows 资源管理器重置或脱离。</translation>
+    </message>
+    <message>
+        <source>The desktop parent container changed unexpectedly (%1).</source>
+        <translation>桌面父容器发生异常变更：%1。</translation>
+    </message>
+    <message>
+        <source>The Windows native desktop layer moved above LinDesk.</source>
+        <translation>Windows 原生桌面层已覆盖在 LinDesk 上方。</translation>
+    </message>
+    <message>
+        <source>Another desktop window (%1) is covering the LinDesk layer.</source>
+        <translation>其他桌面窗口 %1 正覆盖在 LinDesk 之上。</translation>
+    </message>
+    <message>
+        <source>Another desktop program (%1 / %2) is covering the LinDesk layer.</source>
+        <translation>其他桌面程序 %1 的窗口 %2 正覆盖在 LinDesk 之上。</translation>
+    </message>
+    <message>
+        <source>LinDesk Desktop Layer Anomaly</source>
+        <translation>LinDesk 桌面层级异常</translation>
+    </message>
+    <message>
+        <source>LinDesk detected a desktop layer anomaly and temporarily enabled the system tray icon so you can restore or manage the desktop.</source>
+        <translation>检测到桌面覆盖层级异常，已临时开启右下角系统托盘图标，便于随时恢复或管理桌面。</translation>
+    </message>
+    <message>
+        <source>Desktop Layer Anomaly Detected</source>
+        <translation>检测到桌面覆盖层级异常</translation>
+    </message>
+    <message>
+        <source>LinDesk detected that its desktop layer is currently obscured or detached.</source>
+        <translation>检测到 LinDesk 桌面层当前被遮挡或已脱离桌面宿主。</translation>
+    </message>
+    <message>
+        <source>Because the system tray icon is set to hidden, LinDesk has temporarily shown the tray icon in the bottom-right corner for quick recovery.</source>
+        <translation>由于您已关闭常驻托盘图标，LinDesk 已在右下角临时显示托盘图标以便随时恢复。</translation>
+    </message>
+    <message>
+        <source>Restore Desktop Now</source>
+        <translation>立即恢复桌面</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>稍后处理</translation>
+    </message>
+    <message>
+        <source>Another desktop window is conflicting with LinDesk. The system tray icon has been temporarily shown for recovery.</source>
+        <translation>检测到其他桌面窗口与 LinDesk 存在覆盖冲突，已临时显示右下角托盘图标以便恢复。</translation>
+    </message>
+    <message>
+        <source>Please close the third-party desktop management software or click Restore Desktop Now to bring LinDesk back to the top.</source>
+        <translation>请关闭第三方桌面管理软件，或点击立即恢复桌面将 LinDesk 重新置顶。</translation>
+    </message>
+    <message>
+        <source>The bottom-right system tray icon has been temporarily enabled while this conflict exists.</source>
+        <translation>冲突持续期间已临时启用右下角系统托盘图标。</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>知道了</translation>
+    </message>
+    <message>
+        <source>LinDesk Hub</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2740,7 +2860,7 @@ Load skipped: %2</source>
         <translation type="vanished">新建计时器</translation>
     </message>
     <message>
-        <source>Live Wallpaper &amp; Studio...</source>
+        <source>LinDesk Hub</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

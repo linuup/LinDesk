@@ -50,6 +50,7 @@ struct DesktopRenderParams {
 
 DesktopRootItemRenderData buildRenderDataFromModel(
     const DesktopRootItemModel& model,
-    const DesktopRenderParams& params);
+    const DesktopRenderParams& params,
+    bool buildStaticCache = true);
 
 bool openDesktopRootItem(const DesktopRootItemModel& model);

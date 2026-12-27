@@ -3,12 +3,15 @@
 
 #include <QWidget>
 #include <QImage>
+#include <QRect>
 #include <QString>
 
 class QDragEnterEvent;
 class QDragMoveEvent;
 class QDragLeaveEvent;
 class QDropEvent;
+class QFocusEvent;
+class QInputMethodEvent;
 
 namespace LinCef {
 class CefOsrBrowserInstance;
@@ -35,6 +38,10 @@ protected:
     void wheelEvent(QWheelEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
+    void focusInEvent(QFocusEvent* event) override;
+    void focusOutEvent(QFocusEvent* event) override;
+    void inputMethodEvent(QInputMethodEvent* event) override;
+    QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dragLeaveEvent(QDragLeaveEvent* event) override;
@@ -50,6 +57,7 @@ private:
     LinCef::CefOsrBrowserInstance* m_browser = nullptr;
     QImage m_frame;
     QString m_url;
+    QRect m_imeCursorRect;
     bool m_isDraggingOver = false;
 };
 

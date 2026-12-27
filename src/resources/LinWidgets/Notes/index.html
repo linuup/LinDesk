@@ -1,27 +1,59 @@
 <!doctype html>
-<html>
+<html lang="zh-CN">
 
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="style.css">
 </head>
 
-<body>
+<body class="theme-yellow">
   <div class="widget">
     <div class="glass-panel">
+      <!-- 极简顶栏 -->
       <div class="note-header">
         <div class="header-left">
-          <button id="createInstanceBtn" class="header-btn" title="新建便签">
+          <button id="addPageBtn" class="header-btn" title="新建一页便签">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
           </button>
+          <button id="pageListBtn" class="page-pill" title="切换或管理便签页">
+            <span id="pageIndicator">1 / 1</span>
+            <svg class="pill-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
         </div>
+
         <div class="drag-handle"></div>
+
         <div class="header-right">
-          <button id="settingsBtn" class="header-btn" title="设置">
+          <div class="theme-popover-wrap">
+            <button id="themeDotBtn" class="header-btn theme-trigger" title="切换本页主题色">
+              <span id="currentThemeDot" class="theme-dot-swatch"></span>
+            </button>
+            <div id="themePopover" class="theme-popover hidden">
+              <button class="swatch-btn swatch-yellow" data-theme="yellow" title="淡黄"></button>
+              <button class="swatch-btn swatch-green" data-theme="green" title="青绿"></button>
+              <button class="swatch-btn swatch-blue" data-theme="blue" title="晴蓝"></button>
+              <button class="swatch-btn swatch-pink" data-theme="pink" title="柔粉"></button>
+              <button class="swatch-btn swatch-white" data-theme="white" title="纯白"></button>
+              <button class="swatch-btn swatch-dark" data-theme="dark" title="深灰"></button>
+            </div>
+          </div>
+
+          <button id="historyBtn" class="header-btn" title="历史记录">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15.5 14"></polyline>
+            </svg>
+          </button>
+
+          <button id="settingsBtn" class="header-btn" title="便签设置">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"></circle>
@@ -30,30 +62,45 @@
               </path>
             </svg>
           </button>
-          <button id="clearNoteBtn" class="header-btn" title="清空便签">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-          </button>
-          <button id="closeInstanceBtn" class="header-btn header-btn-close" title="隐藏这个便签">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
         </div>
       </div>
-      <div id="noteArea" class="linwidget-selectable-text" contenteditable="true" placeholder="写点什么..." spellcheck="false"></div>
 
+      <!-- 正文编辑区 -->
+      <div id="noteArea" class="linwidget-selectable-text" contenteditable="true" placeholder="写点什么..."
+        spellcheck="false"></div>
+
+      <!-- 便签页抽屉浮层 -->
+      <div id="pageDrawer" class="drawer-overlay hidden">
+        <div class="drawer-header">
+          <span class="drawer-title">全部便签</span>
+          <div class="drawer-header-actions">
+            <button id="drawerAddBtn" class="drawer-mini-btn" title="新建便签">+ 新建</button>
+            <button id="closePageDrawerBtn" class="drawer-close-btn" title="关闭">✕</button>
+          </div>
+        </div>
+        <div id="pageListContainer" class="drawer-list"></div>
+      </div>
+
+      <!-- 历史记录抽屉浮层 -->
+      <div id="historyDrawer" class="drawer-overlay hidden">
+        <div class="drawer-header">
+          <div class="drawer-title-group">
+            <span class="drawer-title">历史记录</span>
+            <span id="historyRetentionTag" class="drawer-tag">保留 30 天</span>
+          </div>
+          <button id="closeHistoryDrawerBtn" class="drawer-close-btn" title="关闭">✕</button>
+        </div>
+        <div id="historyListContainer" class="drawer-list"></div>
+      </div>
+
+      <!-- 删除确认弹窗 -->
       <div id="confirmDialog" class="confirm-overlay hidden">
         <div class="confirm-box">
-          <p class="confirm-message">确定要清空这个便签吗？</p>
+          <p id="confirmMessage" class="confirm-message">确定要删除这页便签吗？</p>
+          <p class="confirm-sub">删除前会自动保存一份历史快照。</p>
           <div class="confirm-actions">
             <button id="confirmCancel" class="confirm-btn btn-secondary">取消</button>
-            <button id="confirmYes" class="confirm-btn btn-primary">清空</button>
+            <button id="confirmYes" class="confirm-btn btn-primary">确认删除</button>
           </div>
         </div>
       </div>

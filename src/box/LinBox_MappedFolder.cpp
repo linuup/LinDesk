@@ -40,10 +40,27 @@ QString LinBox::displayTitleText() const
     return mappedText;
 }
 
+void LinBox::updateMappedFolderTimerState()
+{
+    if (!m_mappedFolderStateTimer) {
+        return;
+    }
+    if (isFolderMapped() && m_mappedFolderState == MappedFolderState::Normal) {
+        if (!m_mappedFolderStateTimer->isActive()) {
+            m_mappedFolderStateTimer->start();
+        }
+    } else {
+        if (m_mappedFolderStateTimer->isActive()) {
+            m_mappedFolderStateTimer->stop();
+        }
+    }
+}
+
 void LinBox::setMappedFolderPath(const QString& path)
 {
     m_mappedFolderPath = normalizeMappedFolderPath(path);
     refreshMappedFolderState();
+    updateMappedFolderTimerState();
     if (m_titleEdit) {
         m_titleEdit->setText(displayTitleText());
     }
@@ -62,6 +79,7 @@ void LinBox::clearMappedFolderPath()
     m_mappedFolderPath.clear();
     m_mappedFolderMonitor.reset();
     refreshMappedFolderState();
+    updateMappedFolderTimerState();
     if (m_titleEdit) {
         m_titleEdit->setText(m_title);
     }
@@ -353,37 +371,72 @@ bool LinBox::remapMappedFolderInteractively()
 void LinBox::checkMappedFolderStateAndRefresh()
 {
     if (!isFolderMapped()) {
+        updateMappedFolderTimerState();
         return;
     }
 
     if (m_mappedFolderState != MappedFolderState::Normal) {
+        updateMappedFolderTimerState();
         return;
     }
 
-    const MappedFolderState previousState = m_mappedFolderState;
-    refreshMappedFolderState();
-    const MappedFolderState currentState = m_mappedFolderState;
-
-    const bool stateChanged = currentState != previousState;
-    const bool invalidStateWithStaleItems =
-        currentState != MappedFolderState::Normal &&
-        !m_itemStates.isEmpty();
-    const bool recoveredWithoutMonitor =
-        currentState == MappedFolderState::Normal &&
-        !mappedFolderMonitor();
-
-    if (!stateChanged && !invalidStateWithStaleItems && !recoveredWithoutMonitor) {
+    if (m_mappedFolderCheckInFlight) {
         return;
     }
 
-    if (ListView* lv = ListView::instance()) {
-        lv->reloadMappedFolderBox(this);
-        refreshLayout();
-        raise();
-        update();
-    } else {
-        refreshLayout();
-        update();
-    }
+    const QString targetPath = m_mappedFolderPath;
+    m_mappedFolderCheckInFlight = true;
+    QPointer<LinBox> self(this);
+
+    QThreadPool::globalInstance()->start([self, targetPath]() {
+        MappedFolderState probedState = MappedFolderState::Normal;
+        const QFileInfo info(targetPath);
+        if (!info.exists() || !info.isDir()) {
+            probedState = MappedFolderState::Missing;
+        } else if (!info.isReadable()) {
+            probedState = MappedFolderState::NoAccess;
+        }
+
+        if (!self) {
+            return;
+        }
+
+        QMetaObject::invokeMethod(self, [self, targetPath, probedState]() {
+            if (!self) {
+                return;
+            }
+            self->m_mappedFolderCheckInFlight = false;
+            if (!self->isFolderMapped() || self->m_mappedFolderPath != targetPath) {
+                self->updateMappedFolderTimerState();
+                return;
+            }
+
+            const MappedFolderState previousState = self->m_mappedFolderState;
+            self->m_mappedFolderState = probedState;
+            self->updateMappedFolderTimerState();
+
+            const bool stateChanged = probedState != previousState;
+            const bool invalidStateWithStaleItems =
+                probedState != MappedFolderState::Normal &&
+                !self->m_itemStates.isEmpty();
+            const bool recoveredWithoutMonitor =
+                probedState == MappedFolderState::Normal &&
+                !self->mappedFolderMonitor();
+
+            if (!stateChanged && !invalidStateWithStaleItems && !recoveredWithoutMonitor) {
+                return;
+            }
+
+            if (ListView* lv = ListView::instance()) {
+                lv->reloadMappedFolderBox(self);
+                self->refreshLayout();
+                self->raise();
+                self->update();
+            } else {
+                self->refreshLayout();
+                self->update();
+            }
+        }, Qt::QueuedConnection);
+    });
 }
 

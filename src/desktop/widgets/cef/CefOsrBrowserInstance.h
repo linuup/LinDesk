@@ -80,6 +80,7 @@ public:
 
     void onRenderProcessTerminated(int status, int errorCode, const QString& errorString);
     void onConsoleMessage(int level, const QString& message, const QString& source, int line);
+    void onCursorChanged(Qt::CursorShape shape);
 
 #ifdef LINDESK_HAS_CEF
     // Internal callbacks from CefOsrClientHandler
@@ -99,6 +100,7 @@ signals:
     void browserCrashed(const QString& widgetId, int status, int errorCode, const QString& errorString);
     void imeCompositionRangeChanged(const QString& widgetId, const QRect& cursorRect);
     void consoleMessageReceived(const QString& widgetId, int level, const QString& message, const QString& source, int line);
+    void cursorChanged(const QString& widgetId, Qt::CursorShape shape);
 
 private:
     QString m_widgetId;

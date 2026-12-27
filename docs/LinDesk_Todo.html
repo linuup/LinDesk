@@ -80,6 +80,7 @@
 <div class="wrap">
 <nav class="doc-nav">
     <a href="LinDesk_Docs_Index.html">文档中心</a>
+    <a href="release-notes.md">发布日志</a>
     <a href="LinDesk_Product_Intro.html">产品介绍</a>
     <a href="LinDesk_Module_Guide.html">模块介绍</a>
     <a href="LinDesk_Architecture_Guide.html">架构指南</a>
@@ -91,61 +92,61 @@
 <header class="doc-head">
   <h1>LinDesk 全局研发任务清单与路线图</h1>
   <div class="meta">
-    <span>性质：全局单一真实来源 (Single Source of Truth)</span>
-    <span>覆盖范围：桌面底座、右键菜单、LinBox 容器、LinWidget 组件系统、人机工学体验</span>
-    <span>更新时间：2026-11-02</span>
+    <span>全局单一事实来源</span>
+    <span>覆盖范围：桌面底座、右键菜单、LinBox 容器、LinWidget 组件系统、人机工学体验与发布闭环</span>
+    <span>当前版本：v2.1.1</span>
+    <span>更新时间：2026-11-22</span>
   </div>
 </header>
 
 <div class="note">
-  <strong>文档整理说明</strong>：本任务清单整合了原有 <code>Todo.md</code> 遗留项、小组件体系任务以及最新的桌面核心体验规划，统一按照模块与优先级进行分类归纳。所有已落地成果均已完成状态复核，待办事项与对应技术方案文档建立双向链接。
+  <strong>文档整理说明</strong>：本任务清单整合了原有规划遗留项、小组件体系任务以及最新的桌面核心体验规划，统一按照模块与优先级进行分类归纳。所有已落地成果均已完成状态复核，待办事项与对应技术方案文档建立关联。
 </div>
 
 <section>
-  <h2>1. 待办事项与推进路线图 (Active & Upcoming Tasks)</h2>
+  <h2>1. 待办事项与推进路线图</h2>
 
-  <h3>1.1 桌面核心交互与人机工学优化（对标 Fences 5）</h3>
-  <p>核心优化体验方案（P0/P1）已全量落地并归档至架构与模块指南，本节持续追踪剩余进阶交互待办项。</p>
+  <h3>1.1 桌面核心交互与人机工学优化</h3>
+  <p>核心优化体验方案已全量落地并归档至架构与模块指南，本节持续追踪剩余进阶交互待办项。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:10%"><col style="width:34%"><col style="width:42%"><col style="width:14%"></colgroup>
     <tr><th>优先级</th><th>任务事项</th><th>设计说明与落地点</th><th>状态</th></tr>
-    <tr><td><span class="tag p2">P2</span></td><td>真正的一键桌面智能整理分类 (Smart Auto-Organization)</td><td>重构右键“整理桌面”，自动建立或复用标准分类盒子（快捷方式、文件夹、常用文档、压缩包与安装包），自动将散落在桌面的文件按类型归集至相应盒子，保留原生固定项（此电脑、回收站），并支持规则设置（例如“新保存到桌面的文档自动进入文档盒子”）（<code>ListView_Actions.cpp</code>）</td><td><span class="state todo">待办</span></td></tr>
+    <tr><td><span class="tag p2">P2</span></td><td>一键桌面智能整理分类</td><td>重构右键整理桌面，自动建立或复用标准分类盒子，自动将散落在桌面的文件按类型归集至快捷方式、文件夹、常用文档、压缩包与安装包等相应盒子，保留原生固定项，并支持规则配置。</td><td><span class="state todo">待办</span></td></tr>
   </table>
   </div>
 
   <h3>1.2 小组件管理重构与桌面交互协同</h3>
-  <p>详见专篇方案：<a href="LinDesk_Widget_Management_Interaction_Plan.html">LinDesk 组件管理 HTML 化与桌面交互协同重构方案</a></p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:10%"><col style="width:34%"><col style="width:42%"><col style="width:14%"></colgroup>
     <tr><th>优先级</th><th>任务事项</th><th>设计说明与落地点</th><th>状态</th></tr>
-    <tr><td><span class="tag p0">P0</span></td><td>LinDesk Hub 独立 CEF SPA 窗口（壁纸工坊+组件管理+开发者后台）</td><td>使用独立 Fluent 窗口承载 Web SPA 单页，集成壁纸画廊、16:9 实时工坊画板、桌面图标模拟浮层、开发者后台监控与桌面右键/设置直达激活</td><td><span class="state doing">进行中</span></td></tr>
-    <tr><td><span class="tag p0">P0</span></td><td>动态壁纸组件与桌面框选协同路由</td><td>通过协同事件路由与 6px 曼哈顿位移仲裁，消灭全屏壁纸组件与原生桌面图标框选的命中冲突</td><td><span class="state done">已完成</span></td></tr>
-    <tr><td><span class="tag p1">P1</span></td><td>壁纸工坊 (Wallpaper Studio) 可视化编辑器</td><td>提供类似 Wallpaper Engine 的 16:9 实时预览画板、本地图片/视频拖拽导入、Cover/Contain 裁剪、视频声音与速率调节、图标易读性毛玻璃与遮罩暗度滤镜、一键应用与 .lw 壁纸包导出</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p1">P1</span></td><td>组件边缘缩放智能手柄与网格预设尺寸</td><td>基于 Ctrl 的 8 方向边缘缩放、内部拖拽、滚轮平滑缩放、Fluent 提示框与右键网格预设尺寸菜单</td><td><span class="state done">已完成</span></td></tr>
-    <tr><td><span class="tag p1">P1</span></td><td>天气组件加载失败长轮询重试</td><td>首次加载无本地缓存且超时失败时，持续重试请求直到获得数据，不要 3 次后永久停止</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p0">P0</span></td><td>组件内键盘快捷键分发解耦与防穿透</td><td>当小组件（如天气城市搜索、便签、Todo）处于输入聚焦状态时，按键 100% 优先派发给组件内核，拦截 Space 触发桌面预览、Delete 误删桌面图标、Ctrl+A 全选桌面文件、方向键移动图标焦点等冲突（<code>ListView_Input.cpp</code> / <code>WidgetManager.cpp</code>）</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p0">P0</span></td><td>组件中文输入法 (IME) 上下文联动与候选框定位校准</td><td>解决微软拼音、搜狗输入法在组件输入框打字时候选词浮窗跳至屏幕 (0,0) 左上角问题，确保 <code>imeCompositionRangeChanged</code> 精准叠加大组件在桌面的物理偏移，并配合 <code>updateMicroFocus()</code> 实时更新输入法光标位置（<code>WidgetManager.cpp</code> / <code>ListView_Input.cpp</code>）</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p1">P1</span></td><td>组件双向焦点与失焦 (Blur) 状态机闭环</td><td>打通组件前端输入框 <code>blur</code> 事件与宿主 <code>focusedWidget</code> 的双向解绑；点击桌面空白处、文件图标或非组件区域时，向组件派发失焦通知并收起虚线框与闪烁光标，无缝恢复桌面原生快捷键（<code>CefOsrBrowserInstance.cpp</code> / <code>ListView_Input.cpp</code>）</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p2">P2</span></td><td>便签小组件多实例独立配置管理</td><td>允许便签组件自行管理多个独立实例并在管理页中统一管理与查看</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p1">P1</span></td><td>无组件时移除 <code>default_page.html</code> 占位页，回退原始壁纸</td><td>已移除 <code>WidgetManager::updateDefaultCefPage()</code>、<code>m_defaultOsrBrowser</code> 与 <code>default_page.html</code>，无组件时直接保留桌面壁纸、图标与 Box 原生显示，并在加载配置时跳过残留的 <code>__default_page__</code> 实例</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p0">P0</span></td><td>LinDesk Hub 独立单页应用窗口</td><td>使用独立 Fluent 窗口承载网页单页应用，集成壁纸画廊、十六比九实时工坊画板、桌面图标模拟浮层、开发者后台监控与桌面右键及设置直达激活。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p0">P0</span></td><td>动态壁纸组件与桌面框选协同路由</td><td>通过协同事件路由与 6 像素曼哈顿位移仲裁，消除全屏壁纸组件与原生桌面图标框选的命中冲突。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p1">P1</span></td><td>壁纸工坊可视化编辑器</td><td>提供十六比九实时预览画板、本地图片或视频拖拽导入、自适应裁剪、视频声音与速率调节、图标易读性毛玻璃与遮罩暗度滤镜、一键应用与壁纸包导出。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p1">P1</span></td><td>组件边缘缩放智能手柄与网格预设尺寸</td><td>基于组合键的 8 方向边缘缩放、内部拖拽、滚轮平滑缩放、提示框与右键网格预设尺寸菜单。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p1">P1</span></td><td>天气组件加载失败长轮询重试</td><td>首次加载无本地缓存且超时失败时，持续重试请求直到获得数据，避免有限次重试后永久停止。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p0">P0</span></td><td>组件内键盘快捷键分发解耦与防穿透</td><td>当小组件处于输入聚焦状态时，按键完全优先派发给组件内核，拦截空格触发桌面预览、删除键误删桌面图标、全选桌面文件以及方向键移动图标焦点等冲突。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p0">P0</span></td><td>组件中文输入法上下文联动与候选框定位校准</td><td>解决输入法在组件输入框打字时候选词浮窗跳至屏幕左上角问题，确保组合区域变动精准叠加大组件在桌面的物理偏移，并配合微焦点实时更新输入法光标位置。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p1">P1</span></td><td>组件双向焦点与失焦状态机闭环</td><td>打通组件前端输入框失焦事件与宿主聚焦组件的双向解绑；点击桌面空白处、文件图标或非组件区域时向组件派发失焦通知并收起虚线框与闪烁光标，恢复桌面原生快捷键。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p2">P2</span></td><td>便签小组件多实例独立配置管理</td><td>允许便签组件自行管理多个独立实例并在管理页中统一管理与查看。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p1">P1</span></td><td>无组件时移除默认占位页并回退原始壁纸</td><td>已彻底移除默认占位页逻辑，无组件时直接保留桌面壁纸、图标与盒子原生显示，并在加载配置时跳过残留的占位实例。</td><td><span class="state done">已完成</span></td></tr>
   </table>
   </div>
 
-  <h3>1.3 小组件与动态壁纸系统规范（去 AI 化 · 零冗余 API 纯 Web 架构）</h3>
-  <p>规范说明：组件与壁纸彻底解耦，摒弃复杂的私有存储/网络 IPC 包装，回归纯标准 Web 生态（localStorage/fetch）。LinDesk 仅提供基础容器与三合一极简原生系统能力扩展。详见：<a href="LinDesk_Widget_Platform_Plan.html">LinDesk 组件系统方案</a> 与 <a href="LinWidget_Protocol.html">组件通信协议</a></p>
+  <h3>1.3 小组件与动态壁纸系统规范</h3>
+  <p>规范说明：组件与壁纸彻底解耦，摒弃复杂的私有存储与网络封装，回归纯标准网页生态。LinDesk 仅提供基础容器与极简原生系统能力扩展。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:10%"><col style="width:34%"><col style="width:42%"><col style="width:14%"></colgroup>
     <tr><th>优先级</th><th>任务事项</th><th>设计说明与落地点</th><th>状态</th></tr>
-    <tr><td><span class="tag p0">P0</span></td><td>目录与包规范彻底分流解耦（Widgets vs Wallpapers）</td><td>统一采用 <code>.lw</code> 包格式；安装器按 <code>manifest.json</code> 中的 <code>type: "widget" | "wallpaper"</code>（兼容旧 <code>role</code>）自动分流解压至专属目录 <code>LinWidgets/&lt;id&gt;/</code> 与 <code>LinWallpapers/&lt;id&gt;/</code>；存储与持久化严格物理隔离（<code>WidgetPackage.cpp:installPackage</code>）</td><td><span class="state done">已完成</span></td></tr>
-    <tr><td><span class="tag p0">P0</span></td><td>极简三合一 <code>window.LinDesk</code> 原生扩展注入</td><td>摒弃冗余的 API 包装与版本号心智负担；数据存储原生直用 <code>localStorage</code>，网络原生直用 <code>fetch</code>；宿主仅注入必须底层原生能力：① <code>system</code>（获取/订阅 CPU/内存/电池/网络硬件指标）；② <code>shell</code>（安全定位与外链）；③ <code>widget</code>（关闭自身、呼出设置、调整大小）；④ <code>wallpaper</code>（工坊参数监听）（<code>CefOsrBrowserInstance.cpp</code> / <code>WidgetManager.cpp</code>）</td><td><span class="state done">已完成</span></td></tr>
-    <tr><td><span class="tag p0">P0</span></td><td>创作者独立开发流与本地热重载</td><td>解耦 C++ 编译，创作者在任意浏览器中即可双击 <code>index.html</code> 调试页面；源码文件夹直接放入 <code>LinWidgets/</code> 或 <code>LinWallpapers/</code> 即生效；小组件右键菜单提供一键呼出 Chromium F12 DevTools；按键原生支持 <kbd>Ctrl</kbd>+<kbd>R</kbd> 与 <kbd>F5</kbd> 热重载刷新（<code>CefOsrBrowserInstance.cpp</code> / <code>ListView.cpp</code>）</td><td><span class="state done">已完成</span></td></tr>
-    <tr><td><span class="tag p1">P1</span></td><td>CEF / LinWidget 运行时端到端安装、下载进度与卸载 UI 闭环</td><td>对接 RuntimeInstaller 状态机（未安装/下载进度条/已安装/安全卸载），移除非显式启动 CEF，补全 SettingUI 安装卡片（<code>RuntimeInstaller.cpp</code>、<code>SettingUI.cpp</code>）</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p1">P1</span></td><td><code>.lw</code> 包离线安装、校验与打包导出</td><td>支持拖入 <code>.lw</code> 格式包自动校验 manifest 完整性并解压分流安装；组件管理/壁纸工坊提供“打包导出为 .lw”功能，便于创作者一键分享作品</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p0">P0</span></td><td>智能功耗与休眠状态机（阶段一：成熟壁纸生死线）</td><td>构建 <code>WallpaperPowerState</code> 五重状态模型（高刷活跃 60FPS / 电池节电降频 30FPS / 全屏独占 3D 游戏 0.0% 挂起 / 最大化全遮挡 0.0% 挂起 / 锁屏休眠）；集成全屏与 D3D 独占检测（<code>FullscreenDetector</code>）、电源感知（<code>BatteryStatusMonitor</code>）与跨进程音频智能避让淡入淡出（<code>AudioDuckingMonitor</code>）</td><td><span class="state doing">进行中</span></td></tr>
-    <tr><td><span class="tag p2">P2</span></td><td>基础目录穿越防护与执行硬拦截</td><td>严格阻断本地文件加载时的 <code>../../</code> 穿越路径（<code>CefOsrBrowserInstance.cpp</code>）；<code>LinDesk.shell.openPath</code> 物理级硬拦截一切 <code>.exe/.bat/.cmd/.ps1/.vbs/.msi</code> 等可执行程序（<code>WidgetManager.cpp</code>）</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p0">P0</span></td><td>目录与包规范彻底分流解耦</td><td>统一采用专属包格式；安装器按清单文件中的类型声明自动分流解压至专属目录，存储与持久化严格物理隔离。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p0">P0</span></td><td>极简原生扩展注入</td><td>数据存储原生使用本地存储，网络原生使用网络请求；宿主仅注入必须底层能力，涵盖硬件监控指标快照与订阅、安全文件定位与外链呼出、容器状态控制以及壁纸参数监听。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p0">P0</span></td><td>创作者独立开发流与本地热重载</td><td>解耦 C++ 编译，创作者在任意浏览器中即可调试页面；源码文件夹直接放入目录即生效；小组件右键菜单提供一键呼出 Chromium 开发者工具；原生支持快捷键无缓存热重载。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p1">P1</span></td><td>运行时端到端安装与进度呈现</td><td>对接运行时安装器状态机，包含未安装、下载进度、已安装与安全卸载，补全设置中心安装交互卡片。</td><td><span class="state todo">待办</span></td></tr>
+    <tr><td><span class="tag p1">P1</span></td><td>专属包离线安装与打包导出</td><td>支持拖入专属格式包自动校验清单完整性并解压分流安装；组件管理与壁纸工坊提供打包导出功能，便于创作者一键分享作品。</td><td><span class="state todo">待办</span></td></tr>
+    <tr><td><span class="tag p0">P0</span></td><td>智能功耗与休眠状态机</td><td>构建能效五重状态模型，涵盖高刷活跃 60 帧率渲染、电池节电降频 30 帧率、全屏独占 3D 游戏 0% 零抢占挂起、全遮挡挂起以及锁屏休眠，集成全屏独占检测与电源感知。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p2">P2</span></td><td>基础目录穿越防护与执行硬拦截</td><td>严格阻断本地文件加载时的上级目录穿越路径；系统定位接口物理级硬拦截一切可执行程序与脚本调用。</td><td><span class="state done">已完成</span></td></tr>
   </table>
   </div>
 
@@ -154,78 +155,91 @@
   <table>
     <colgroup><col style="width:10%"><col style="width:34%"><col style="width:42%"><col style="width:14%"></colgroup>
     <tr><th>优先级</th><th>任务事项</th><th>设计说明与落地点</th><th>状态</th></tr>
-    <tr><td><span class="tag p2">P2</span></td><td>多显示器跨屏几何与多屏独立放置 Box</td><td>破除 <code>primaryScreen()</code> 单屏绑定，扩展至多屏 Virtual Geometry，支持副屏摆放 Box</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p3">P3</span></td><td>全屏 3D 游戏 / PPT 放映免打扰休眠</td><td>检测前台独占全屏程序，自动挂起桌面组件与渲染，实现 CPU/GPU 0.0% 零抢占与极度省电</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p3">P3</span></td><td>OpenGL 桌面 GPU 加速渲染实现</td><td>利用 OpenGL 着色器加速桌面图标与毛玻璃复合绘制（设置面板开关已就绪）</td><td><span class="state todo">待办</span></td></tr>
-    <tr><td><span class="tag p3">P3</span></td><td>剪贴板增强模块（监控 / 历史记录）</td><td>提供全局剪贴板历史记录面板与富文本/图片快捷粘贴</td><td><span class="state todo">待办</span></td></tr>
+    <tr><td><span class="tag p2">P2</span></td><td>多显示器跨屏几何与多屏独立放置盒子</td><td>打破单主屏绑定，扩展至多屏虚拟坐标系，支持在副屏自由摆放盒子。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p3">P3</span></td><td>全屏放映与专业软件免打扰休眠</td><td>检测前台独占全屏放映或特定程序，自动挂起桌面组件与渲染，实现系统资源零抢占。</td><td><span class="state done">已完成</span></td></tr>
+    <tr><td><span class="tag p3">P3</span></td><td>桌面硬件加速着色器渲染</td><td>利用着色器加速桌面图标与毛玻璃复合绘制。</td><td><span class="state todo">待办</span></td></tr>
+    <tr><td><span class="tag p3">P3</span></td><td>剪贴板增强模块</td><td>提供全局剪贴板历史记录面板与富文本及图片快捷粘贴。</td><td><span class="state todo">待办</span></td></tr>
   </table>
   </div>
 </section>
 
 <section>
-  <h2>2. 已完成里程碑成果 (Milestones Achieved)</h2>
+  <h2>2. 已完成里程碑成果</h2>
 
   <h3>2.1 桌面底座与启动平滑化</h3>
   <ul>
-    <li><strong>冷启动零闪烁与首帧同频呈现</strong>：壁纸冷启动采用 <code>loadBackImageSync()</code> 同步解码就绪；彻底移除了启动时隐藏图标 80ms 的 <code>onMenuRefresh()</code>；首帧同屏呈现壁纸、桌面图标与所有 Box <span class="state done">已完成</span></li>
-    <li><strong>单例与递归防护</strong>：<code>ListView</code> 构造函数第一时间绑定 <code>m_instance = this</code>，根除构造期实例化子组件导致的死循环递归 <span class="state done">已完成</span></li>
-    <li><strong>双架构构建支持与自动化部署</strong>：Debug 与 Release 全自动化编译验证，OpenSSL/CEF/资源文件自动化拷贝 <span class="state done">已完成</span></li>
+    <li><strong>冷启动零闪烁与首帧同频呈现</strong>：壁纸冷启动采用同步解码就绪；彻底移除了启动时隐藏图标的刷新过程；首帧同屏呈现壁纸、桌面图标与所有盒子。<span class="state done">已完成</span></li>
+    <li><strong>单例与递归防护</strong>：主视图构造函数第一时间绑定全局实例指针，根除构造期实例化子组件导致的死循环递归。<span class="state done">已完成</span></li>
+    <li><strong>双架构构建支持与自动化部署</strong>：Debug 与 Release 全自动化编译验证，依赖库与资源文件自动化拷贝部署。<span class="state done">已完成</span></li>
   </ul>
 
-  <h3>2.2 现代上下文菜单 (Win11 Context Menu)</h3>
+  <h3>2.2 现代上下文菜单</h3>
   <ul>
-    <li><strong>独立宿主进程隔离</strong>：采用 <code>Win11MenuIsland.exe</code> 托管 WinUI 3 / XAML 现代菜单，避免主进程 COM 冲突与崩溃传染 <span class="state done">已完成</span></li>
-    <li><strong>预热加速与缓存机制</strong>：右键链路深度优化，提供快速响应通道与超时兜底 <span class="state done">已完成</span></li>
-    <li><strong>快捷操作与菜单合并</strong>：合并 Windows 系统原生菜单与 LinDesk 自定义操作，支持 View/Sort by/Paste/New Box 深度集成 <span class="state done">已完成</span></li>
+    <li><strong>独立宿主进程隔离</strong>：采用独立宿主托管现代菜单界面，避免主进程 COM 冲突与崩溃传染。<span class="state done">已完成</span></li>
+    <li><strong>预热加速与缓存机制</strong>：右键链路深度优化，提供快速响应通道与超时兜底。<span class="state done">已完成</span></li>
+    <li><strong>快捷操作与菜单合并</strong>：合并系统原生菜单与 LinDesk 自定义操作，支持视图切换、排序方式、新建盒子等深度集成。<span class="state done">已完成</span></li>
   </ul>
 
-  <h3>2.3 小组件系统 (LinWidget) 基础设施</h3>
+  <h3>2.3 小组件系统基础设施</h3>
   <ul>
-    <li><strong>单进程动态加载 CEF OSR 架构</strong>：主程序与 CEF 彻底解耦，按需加载 <code>LinWidgetRuntime.dll</code>，保持桌面底座轻量 <span class="state done">已完成</span></li>
-    <li><strong>统一图层混流</strong>：小组件渲染在桌面图标下方、壁纸上方，根除 <code>UpdateLayeredWindowIndirect</code> 错误 <span class="state done">已完成</span></li>
-    <li><strong>双向 IPC 消息信封与 API</strong>：系统信息快照与周期推送 (<code>SystemInfo</code>)、隔离持久化存储 (<code>Storage</code>)、动态壁纸 (<code>Wallpaper</code>) API <span class="state done">已完成</span></li>
-    <li><strong>三层桌面交互协同与冲突仲裁</strong>：<code>widgetAt</code> 排除全屏动态壁纸；MouseMove 60fps 广播管道；6px 曼哈顿位移仲裁全屏壁纸点击与桌面图标蓝色框选；键盘快捷键焦点隔离 <span class="state done">已完成</span></li>
-    <li><strong>小组件尺寸全能调整体系 (Ctrl 组合键)</strong>：按住 Ctrl + 10px 边缘 8 方向智能缩放；按住 Ctrl + 内部拖拽自由平移；按住 Ctrl + 滚轮 ±8% 等比平滑缩放；Fluent 强调色辅助框与尺寸胶囊；右键标准网格尺寸一键预设菜单 <span class="state done">已完成</span></li>
+    <li><strong>单进程动态加载离屏渲染架构</strong>：主程序与渲染组件解耦，按需加载独立运行时，保持桌面底座轻量。<span class="state done">已完成</span></li>
+    <li><strong>统一图层混流</strong>：小组件渲染在桌面图标下方、壁纸上方，根除窗口分层调用异常。<span class="state done">已完成</span></li>
+    <li><strong>双向通信消息信封与接口</strong>：系统信息快照与周期推送、隔离持久化存储以及动态壁纸参数同步接口全量打通。<span class="state done">已完成</span></li>
+    <li><strong>三层桌面交互协同与冲突仲裁</strong>：命中判断排除全屏动态壁纸；鼠标移动高帧率广播；6 像素曼哈顿位移仲裁全屏壁纸点击与桌面图标蓝色框选；键盘快捷键焦点隔离。<span class="state done">已完成</span></li>
+    <li><strong>小组件尺寸全能调整体系</strong>：组合键支持 10 像素边缘 8 方向智能缩放、内部拖拽自由平移、滚轮等比平滑缩放、高亮尺寸胶囊提示以及右键标准网格尺寸一键预设菜单。<span class="state done">已完成</span></li>
   </ul>
 
-  <h3>2.4 桌面图标与格子模块 (LinBox)</h3>
+  <h3>2.4 桌面图标与格子模块</h3>
   <ul>
-    <li><strong>图标渲染缓存化 (RenderData Cache)</strong>：框选与移动卡顿大幅改善，仅在状态变化时局部重算 <span class="state done">已完成</span></li>
-    <li><strong>LinBox 容器化框架</strong>：支持 8 方向平滑缩放、标题栏编辑、背景颜色与透明度即时调整、毛玻璃效果 <span class="state done">已完成</span></li>
-    <li><strong>文件夹映射 (Folder Portal)</strong>：实时监控物理文件夹并在 Box 内同步展示，拖入移出双向同步 <span class="state done">已完成</span></li>
-    <li><strong>原生交互对齐</strong>：F2 重命名排除扩展名、外部文件双向拖入拖出 (<code>QDrag</code>/<code>DropEvent</code>)、空格键 QuickLook 快速预览、OCR 截图识别 <span class="state done">已完成</span></li>
+    <li><strong>图标渲染缓存化</strong>：框选与移动卡顿大幅改善，仅在状态变化时局部重绘计算。<span class="state done">已完成</span></li>
+    <li><strong>盒子容器化框架</strong>：支持 8 方向平滑缩放、标题栏编辑、背景颜色与透明度即时调整以及毛玻璃视觉效果。<span class="state done">已完成</span></li>
+    <li><strong>文件夹映射</strong>：实时监控物理文件夹并在盒子内同步展示，拖入移出双向同步。<span class="state done">已完成</span></li>
+    <li><strong>原生交互对齐</strong>：快捷键重命名排除扩展名、外部文件双向拖入拖出、快捷空格文件预览与屏幕截图识别。<span class="state done">已完成</span></li>
   </ul>
 
-  <h3>2.5 桌面基础操作极速重构 (Basic Operations Performance)</h3>
+  <h3>2.5 桌面基础操作极速重构</h3>
   <ul>
-    <li><strong>多图标拖拽单层幽灵图合并渲染</strong>：将 $N$ 个独立顶层 <code>QLabel</code> 窗口重构为单层合并 <code>QPixmap</code> 贴图，拖动窗口移动开销从 $O(N)$ 降低为 $O(1)$，彻底消除 Windows DWM 消息阻塞与微卡顿 <span class="state done">已完成</span></li>
-    <li><strong>框选纯 QPainter 直绘与零残影局部重绘</strong>：彻底废弃 <code>SelectArea</code> 子控件树（<code>m_fillWidget</code>、<code>m_borderWidget</code>），直接在 <code>ListView::paintEvent</code> 与 <code>LinBox::paintEvent</code> 顶层绘制；采用联合脏矩形（Union Dirty Rect）更新，物理级根除残影 <span class="state done">已完成</span></li>
-    <li><strong>局部绘制 QuadTree 空间索引裁切</strong>：在局部重绘时通过四叉树空间查询候选图标，并提供 32px 安全裕量，保证长文本标签与光晕完整呈现的同时削减 70%~90% 的全量扫描 CPU 开销 <span class="state done">已完成</span></li>
+    <li><strong>多图标拖拽单层合并贴图渲染</strong>：将多个独立顶层控件重构为单层合并贴图，移动开销降至常数级，消除桌面窗口管理器消息阻塞与微卡顿。<span class="state done">已完成</span></li>
+    <li><strong>框选纯画笔直绘与零残影局部重绘</strong>：废弃子控件嵌套结构，直接在绘图事件顶层绘制；采用联合脏矩形更新，物理级根除残影。<span class="state done">已完成</span></li>
+    <li><strong>局部绘制空间索引裁切</strong>：在局部重绘时通过四叉树空间查询候选图标，提供安全裕量保证长文本标签与光晕完整呈现，削减全量扫描开销。<span class="state done">已完成</span></li>
   </ul>
-  <h3>2.6 桌面核心体验与两级图标 IO 管线 (Core Desktop UX & IO Pipeline P0-P1)</h3>
+
+  <h3>2.6 桌面核心体验与两级图标管线</h3>
   <ul>
-    <li><strong>LinBox 平滑高度缓动折叠/展开</strong>：引入 <code>QPropertyAnimation</code>（200ms <code>OutCubic</code> 缓动曲线），冷启动走无动画瞬切，彻底消除生硬跳变 <span class="state done">已完成</span></li>
-    <li><strong>双击标题栏分区规范 + 悬停自动展开 (Roll-up)</strong>：双击文本行内重命名，双击空白/按钮折叠；折叠盒子鼠标悬停 150ms 自动平滑下卷展开，移出 300ms 延时收起；底部碰撞保护防溢出；设置中心提供 <code>AutoPeekOnHover</code> 与 <code>AutoPeekInstant</code> 独立开关 <span class="state done">已完成</span></li>
-    <li><strong>12px 屏幕与同屏盒子磁吸对齐 (Snap)</strong>：考虑 8px 隐形拉伸手柄计算实际视觉边框，实现相邻盒子 0px 缝隙完美贴合；支持按住 <code>Alt</code> 键实时解耦自由微调 <span class="state done">已完成</span></li>
-    <li><strong>键盘盲打首字母跳选定位 (Type-to-Select)</strong>：800ms 按键缓冲区与防抖，全字串与 GBK 拼音首字母检索，单字母重复敲击轮询，支持激活 Box 内部跳选与 <code>ensureItemVisible</code> 居中平滑滚动 <span class="state done">已完成</span></li>
-    <li><strong>桌面全局撤销快捷键 (Ctrl + Z)</strong>：拦截撤销按键，投递 <code>FCIDM_SHVIEW_UNDO (28699)</code> 桥接 Windows Explorer 原生 Shell Undo 栈，误删误拖无缝救回 <span class="state done">已完成</span></li>
-    <li><strong>双击空白隐藏桌面淡入淡出与双设置开关</strong>：220ms <code>InOutQuad</code> 透明度过渡动效，全屏图标与 Box 同频渐隐至 0.0，隐藏态阻断鼠标命中防误触；设置中心与右键菜单提供 <code>DoubleClickHideIcons</code> 与 <code>FadeTransitionOnHide</code> 独立双向同步开关 <span class="state done">已完成</span></li>
-    <li><strong>两级图标缓存与 IO 管线性能革命</strong>：
-      <ul>
-        <li><strong>第一级（内存 LRU）</strong>：解耦 <code>ListItemData</code> 构造函数中阻塞式 COM 提取，实现惰性求值；针对普通扩展名（<code>.txt</code>、<code>.pdf</code>、<code>.docx</code> 等）以 <code>ext:&lt;suffix&gt;</code> 共享单例对象，冷启动秒开上屏，内存命中率 99%；</li>
-        <li><strong>第二级（磁盘持久化）</strong>：在 <code>%APPDATA%/LinDesk/IconCache/</code> 维护以 <code>MD5(path+mtime+size)</code> 索引的 PNG 缩略图缓存，二次启动 0.1ms 直读；</li>
-        <li><strong>后台异步解码与渐进淡入 (Progressive Fade-In)</strong>：首帧以 0ms 极速返回系统通用轻量占位图（Skeleton），通过 <code>QThreadPool</code> 异步工作线程解码大图与文件夹 Live Preview 缩略图，完成后投递主线程触发 100ms 局部透明度平滑淡入。</li>
-      </ul>
-      <span class="state done">已完成</span>
-    </li>
-    <li><strong>多比例 High-DPI 缩放适配与防模糊 (High-DPI Adaptation)</strong>：全面支持 125%、150%、175%、200% 等非 100% 缩放比率；桌面图标网格计算全链路基于 <code>scaledPx()</code> 缩放；<code>TextRenderCache</code> 动态绑定屏幕 <code>devicePixelRatio</code>，高分屏文字抗锯齿高清光栅化无模糊；4K/超宽屏壁纸物理分辨率同步解码；LinBox 毛玻璃模糊半径与暗度自适应 DPI；右键菜单移除冗余的收起/展开菜单项，保持精简 <span class="state done">已完成</span></li>
-    <li><strong>收起终态零残留 (Collapse Zero-Residual)</strong>：折叠收起时内容区高度强制收敛至 0 并同步隐藏滚动条，展开时再恢复，消除折叠后仍露出约一行内容的显示缺陷（<code>LinBox.cpp:toggleCollapse</code>）<span class="state done">已完成</span></li>
-    <li><strong>桌面键盘操作回归修复 (Keyboard Regression Fix)</strong>：桌面核心体验改造后 <code>Delete</code> 删除 / <code>Shift</code> 多选 / <code>Ctrl</code> 组合键整体失效，修复桌面焦点链与 <code>keyPressEvent</code> 事件路由，恢复原生键盘操作（<code>ListView.cpp</code>）<span class="state done">已完成</span></li>
+    <li><strong>盒子平滑高度缓动折叠与展开</strong>：引入属性缓动动画，冷启动走无动画瞬切，消除生硬跳变。<span class="state done">已完成</span></li>
+    <li><strong>双击标题栏分区规范与悬停自动展开</strong>：双击文本行内重命名，双击空白折叠；折叠盒子鼠标悬停自动平滑下卷展开，移出延时收起；底部碰撞保护防溢出。<span class="state done">已完成</span></li>
+    <li><strong>12 像素屏幕与同屏盒子磁吸对齐</strong>：计算实际视觉边框实现相邻盒子零缝隙贴合，支持功能键解耦自由微调。<span class="state done">已完成</span></li>
+    <li><strong>键盘盲打首字母跳选定位</strong>：按键缓冲区与防抖，全字串与拼音首字母检索，单字母重复敲击轮询，支持激活盒子内部跳选与居中平滑滚动。<span class="state done">已完成</span></li>
+    <li><strong>桌面全局撤销快捷键</strong>：拦截撤销按键，桥接系统原生撤销操作栈，误删误拖无缝恢复。<span class="state done">已完成</span></li>
+    <li><strong>双击空白隐藏桌面淡入淡出</strong>：透明度过渡动效，全屏图标与盒子同频渐隐至零，隐藏态阻断鼠标命中防误触。<span class="state done">已完成</span></li>
+    <li><strong>两级图标缓存与输入输出管线</strong>：内存缓存惰性提取，常用扩展名共享单例；磁盘维护哈希索引缩略图缓存；后台异步线程解码大图与文件夹缩略图并平滑淡入。<span class="state done">已完成</span></li>
+    <li><strong>多比例高分辨率缩放适配与防模糊</strong>：全链路基于缩放因子计算，文字抗锯齿高清光栅化，超分辨率壁纸物理对齐解码，毛玻璃模糊自适应。<span class="state done">已完成</span></li>
+    <li><strong>收起终态零残留与键盘操作回归修复</strong>：折叠收起时内容区高度强制收敛至零并同步隐藏滚动条；修复桌面焦点链与按键路由，恢复原生键盘操作。<span class="state done">已完成</span></li>
+  </ul>
+
+  <h3>2.7 现代前端 LinDesk Hub 与壁纸工坊里程碑 v2.0.0</h3>
+  <ul>
+    <li><strong>纯前端单页应用工程化</strong>：LinDesk Hub 界面全面迁移至现代前端工程，统一采用 React 18、TypeScript、Vite、Tailwind CSS 与 Lucide 图标库，基于通用规范构建现代化交互。<span class="state done">已完成</span></li>
+    <li><strong>Master-Detail 壁纸工坊与十六比九画板</strong>：左侧集成流式画廊、搜索与拖拽导入，右侧提供十六比九物理画板、桌面图标透视浮层、作者专属动态属性表单与宿主通用外挂控制项。<span class="state done">已完成</span></li>
+    <li><strong>桌面组件中心与脚手架</strong>：集成组件卡片式生命周期管理，提供快捷启闭、状态展示与一键创建脚手架能力。<span class="state done">已完成</span></li>
+    <li><strong>底层能效状态机与智能休眠</strong>：支持交流供电 60 帧率渲染、电池供电 30 帧率节电降频、前台独占游戏 0% 零负载挂起与锁屏智能休眠。<span class="state done">已完成</span></li>
+    <li><strong>原生设置中心设计规范对齐</strong>：全面对齐 Windows 11 WinUI 3 官方标准，统一浅色模式微灰主底色、设置卡片纯白底色、排版字阶与中性灰选中态，提示框统一为专用弹窗控件。<span class="state done">已完成</span></li>
+  </ul>
+
+  <h3>2.8 硬件遥测解耦与 SysMonitor Pro 监视组件体验重构 v2.1.x</h3>
+  <ul>
+    <li><strong>遥测检测器六模块化解耦</strong>：系统信息服务深度解耦为处理器、内存、图形显卡、磁盘、网络以及电源电池六大探测子模块，隔离采集异常并降低多线程锁竞争。<span class="state done">已完成</span></li>
+    <li><strong>台式机无电池工况感知与过滤</strong>：底层感知无电池设备形态，组件端自适应隐藏电池卡片与状态胶囊，设置页对应呈现未检测到禁用置灰态与气泡说明。<span class="state done">已完成</span></li>
+    <li><strong>SysMonitor Pro 配置面板纯粹化</strong>：移除冗余的沙盒预览舞台，重构为排版形态、监控维度、外观细节与采样策略四大卡片区。<span class="state done">已完成</span></li>
+    <li><strong>即改即生效与全链路消抖</strong>：选项切换直接广播生效，移除保存按钮与底部悬浮控制栏；独占锁阻断异步回声覆盖，轻重两级分流通信机制，流式轻量广播实现零延迟即时呈现，持久化配置采用防抖延迟提交，组件端按需重绘，数值等宽字体排版消除视觉跳动。<span class="state done">已完成</span></li>
+    <li><strong>工坊静默保存通道防颠簸</strong>：配置修改引入静默通道，消除背景重绘颠簸与右下角全局通知弹窗频繁打扰。<span class="state done">已完成</span></li>
+    <li><strong>CMake 3.31 构建警告消除</strong>：根目录配置声明关闭废弃策略警告，消除构建工具链策略告警。<span class="state done">已完成</span></li>
+    <li><strong>双架构自动化发版闭环</strong>：统一发布脚本自动化执行翻译更新、双架构编译、依赖自动部署、架构机器码校验、打包、哈希校验码计算与发版产物上传。<span class="state done">已完成</span></li>
   </ul>
 </section>
 
 <footer class="doc-foot">
-  <span>LinDesk 文档中心 · 统一任务清单与实施路线图</span>
+  <span>LinDesk 文档中心 · 全局任务清单与实施路线图</span>
 </footer>
 </div>
 </body>

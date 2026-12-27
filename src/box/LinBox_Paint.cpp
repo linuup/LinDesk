@@ -26,49 +26,63 @@ void LinBox::paintEvent(QPaintEvent* event) {
         p.setBrush(Qt::NoBrush);
         p.drawRect(contentRect.adjusted(0, 0, -1, -1));
     } else if (m_glassEffect) {
-        LinDesktop* desktop = nullptr;
-        for (QWidget* w = parentWidget(); w; w = w->parentWidget()) {
-            if (auto* d = qobject_cast<LinDesktop*>(w)) {
-                desktop = d;
-                break;
-            }
-        }
+        LinDesktop* desktop = resolveDesktop();
+        bool drewGlassBase = false;
 
-        QPixmap glassBase;
-        if (m_isMoving && desktop && !desktop->blurredWallpaperPixmap().isNull()) {
+        auto drawBlurredWallpaperSlice = [&]() -> bool {
+            if (!desktop || desktop->blurredWallpaperPixmap().isNull()) {
+                return false;
+            }
             const QPixmap& fullBlurred = desktop->blurredWallpaperPixmap();
-            const qreal dpr = qMax<qreal>(1.0, fullBlurred.devicePixelRatio());
-            const QPoint posInDesktop = mapTo(desktop, QPoint(0, 0));
-            const QRect cropPhysical(qRound((posInDesktop.x() + m_borderWidth) * dpr),
-                                     qRound((posInDesktop.y() + m_borderWidth) * dpr),
-                                     qRound(contentRect.width() * dpr),
-                                     qRound(contentRect.height() * dpr));
-            const QRect validCrop = cropPhysical.intersected(QRect(0, 0, fullBlurred.width(), fullBlurred.height()));
-            if (!validCrop.isEmpty()) {
-                glassBase = fullBlurred.copy(validCrop);
+            const QSize desktopLogical = desktop->size();
+            if (desktopLogical.width() <= 0 || desktopLogical.height() <= 0) {
+                return false;
             }
-        }
 
-        if (glassBase.isNull()) {
-            glassBase = m_blurCache;
-        }
-
-        if (glassBase.isNull() && desktop && !desktop->blurredWallpaperPixmap().isNull()) {
-            const QPixmap& fullBlurred = desktop->blurredWallpaperPixmap();
-            const qreal dpr = qMax<qreal>(1.0, fullBlurred.devicePixelRatio());
+            const qreal scaleX = static_cast<qreal>(fullBlurred.width()) / desktopLogical.width();
+            const qreal scaleY = static_cast<qreal>(fullBlurred.height()) / desktopLogical.height();
             const QPoint posInDesktop = mapTo(desktop, QPoint(0, 0));
-            const QRect cropPhysical(qRound((posInDesktop.x() + m_borderWidth) * dpr),
-                                     qRound((posInDesktop.y() + m_borderWidth) * dpr),
-                                     qRound(contentRect.width() * dpr),
-                                     qRound(contentRect.height() * dpr));
-            const QRect validCrop = cropPhysical.intersected(QRect(0, 0, fullBlurred.width(), fullBlurred.height()));
-            if (!validCrop.isEmpty()) {
-                glassBase = fullBlurred.copy(validCrop);
+            const QRectF srcRect(
+                (posInDesktop.x() + m_borderWidth) * scaleX,
+                (posInDesktop.y() + m_borderWidth) * scaleY,
+                contentRect.width() * scaleX,
+                contentRect.height() * scaleY);
+            const QRectF bounds(0.0, 0.0, fullBlurred.width(), fullBlurred.height());
+            const QRectF validSrc = srcRect.intersected(bounds);
+            if (validSrc.isEmpty()) {
+                return false;
             }
+
+            const QRectF targetRect(
+                contentRect.left() + (validSrc.left() - srcRect.left()) / scaleX,
+                contentRect.top() + (validSrc.top() - srcRect.top()) / scaleY,
+                validSrc.width() / scaleX,
+                validSrc.height() / scaleY);
+            p.save();
+            p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            p.drawPixmap(targetRect, fullBlurred, validSrc);
+            const QPixmap& noiseTile = acrylicMicroNoiseTile();
+            if (!noiseTile.isNull()) {
+                p.drawTiledPixmap(targetRect, noiseTile);
+            }
+            p.restore();
+            return true;
+        };
+
+        if (m_isMoving) {
+            drewGlassBase = drawBlurredWallpaperSlice();
         }
 
-        if (!glassBase.isNull()) {
-            p.drawPixmap(contentRect.topLeft(), glassBase);
+        if (!drewGlassBase && !m_blurCache.isNull()) {
+            p.drawPixmap(contentRect.topLeft(), m_blurCache);
+            drewGlassBase = true;
+        }
+
+        if (!drewGlassBase) {
+            drewGlassBase = drawBlurredWallpaperSlice();
+        }
+
+        if (drewGlassBase) {
 
             if (baseColor.isValid() && baseColor.alpha() > 0) {
                 const int tintAlpha = qBound(0, qRound(qBound(0.0f, m_bgOpacity, 1.0f) * 160.0f), 210);
@@ -324,14 +338,23 @@ void LinBox::paintEvent(QPaintEvent* event) {
 
     if (!m_isCollapsed && m_contentArea && m_scrollArea && m_scrollArea->isVisible() && m_scrollArea->viewport()) {
         const QPoint contentOrigin = m_contentArea->mapTo(this, QPoint(0, 0));
+        const QRect viewportClip = m_scrollArea->geometry();
+        const QRegion visibleDirty = dirtyRegion.intersected(viewportClip);
         p.save();
-        p.setClipRect(m_scrollArea->geometry());
-        for (const DesktopRootItemState& state : m_itemStates) {
-            DesktopRootItemRenderData renderData = state.model.renderData;
-            translateRenderData(renderData, contentOrigin);
-            if (!dirtyRegion.intersects(renderData.itemRect)) {
+        p.setClipRect(viewportClip);
+        for (DesktopRootItemState& state : m_itemStates) {
+            const QRect visibleItemRect = state.model.renderData.itemRect.translated(contentOrigin);
+            if (!visibleDirty.intersects(visibleItemRect)) {
                 continue;
             }
+            // Lazily build staticContentPixmap only for items entering the visible viewport
+            if (!state.model.renderData.cutMarked &&
+                state.model.renderData.iconOpacity >= 1.0 &&
+                state.model.renderData.staticContentPixmap.isNull()) {
+                prepareDesktopRootItemStaticContentCache(state.model.renderData);
+            }
+            DesktopRootItemRenderData renderData = state.model.renderData;
+            translateRenderData(renderData, contentOrigin);
             paintDesktopRootItemDynamic(p, renderData);
             paintDesktopRootItemStatic(p, renderData);
         }
@@ -404,49 +427,115 @@ void LinBox::setRefreshFlashing(bool flashing)
 }
 
 
-void LinBox::setBackgroundColor(const QColor& color) { m_bgColor = color; refreshStyles(); emit geometryChanged(this); }
-void LinBox::setBackgroundOpacity(float opacity) { m_bgOpacity = opacity; refreshStyles(); emit geometryChanged(this); }
-void LinBox::setGlassEffect(bool enabled) {
-    m_glassEffect = enabled;
-    if (!enabled) {
-        m_blurCache = QPixmap();
+LinDesktop* LinBox::resolveDesktop() const
+{
+    if (!m_cachedDesktop || !m_cachedDesktop->isAncestorOf(this)) {
+        m_cachedDesktop = nullptr;
+        for (QWidget* w = parentWidget(); w; w = w->parentWidget()) {
+            if (auto* d = qobject_cast<LinDesktop*>(w)) {
+                m_cachedDesktop = d;
+                break;
+            }
+        }
     }
-    refreshStyles();
-    scheduleBlurRefresh();
-    emit geometryChanged(this);
+    return m_cachedDesktop.data();
 }
 
-void LinBox::refreshStyles() {
-    this->setStyleSheet(
-        "LinBox { background: transparent; border: none; }"
-        "QToolTip {"
-        "  color: #1b1b1b;"
-        "  background-color: #ffffff;"
-        "  border: 1px solid #e5e5e5;"
-        "  border-radius: 6px;"
-        "  padding: 4px 8px;"
-        "  font-size: 12px;"
-        "}"
-    );
+bool LinBox::hasOverlappingSiblingWidgets() const
+{
+    QWidget* sourceParent = parentWidget();
+    if (!sourceParent) {
+        return false;
+    }
+    const QRect myRect = geometry();
+    const QObjectList childObjects = sourceParent->children();
+    for (QObject* childObject : childObjects) {
+        QWidget* childWidget = qobject_cast<QWidget*>(childObject);
+        if (!childWidget || childWidget == this || !childWidget->isVisible()) {
+            continue;
+        }
+        if (childWidget->geometry().intersects(myRect)) {
+            return true;
+        }
+    }
+    return false;
+}
 
-    // Let LinBox::paintEvent render one unified background for the full box.
-    // Keeping title/content transparent avoids subtle alpha/color mismatches.
-    m_titleBar->setStyleSheet(
-        "QWidget#titleBar { background: transparent; border-radius: 0px; }"
-        "QToolTip {"
-        "  color: #1b1b1b;"
-        "  background-color: #ffffff;"
-        "  border: 1px solid #e5e5e5;"
-        "  border-radius: 6px;"
-        "  padding: 4px 8px;"
-        "  font-size: 12px;"
-        "}"
-    );
-    m_contentArea->setStyleSheet("QWidget#contentArea { background: transparent; border-radius: 0px; }");
+void LinBox::updateVisualAppearance()
+{
     update();
     if (QWidget* parent = parentWidget()) {
         parent->update(geometry().adjusted(-16, -16, 16, 16));
     }
+}
+
+void LinBox::setBackgroundColor(const QColor& color)
+{
+    if (m_bgColor == color) {
+        return;
+    }
+    m_bgColor = color;
+    updateVisualAppearance();
+    emit geometryChanged(this);
+}
+
+void LinBox::setBackgroundOpacity(float opacity)
+{
+    if (qAbs(m_bgOpacity - opacity) < 0.0001f) {
+        return;
+    }
+    m_bgOpacity = opacity;
+    updateVisualAppearance();
+    emit geometryChanged(this);
+}
+
+void LinBox::setGlassEffect(bool enabled)
+{
+    if (m_glassEffect == enabled) {
+        return;
+    }
+    m_glassEffect = enabled;
+    if (!enabled) {
+        ++m_blurGeneration;
+        m_blurCache = QPixmap();
+    }
+    updateVisualAppearance();
+    scheduleBlurRefresh();
+    emit geometryChanged(this);
+}
+
+void LinBox::refreshStyles()
+{
+    if (!m_stylesInitialized) {
+        this->setStyleSheet(
+            "LinBox { background: transparent; border: none; }"
+            "QToolTip {"
+            "  color: #1b1b1b;"
+            "  background-color: #ffffff;"
+            "  border: 1px solid #e5e5e5;"
+            "  border-radius: 6px;"
+            "  padding: 4px 8px;"
+            "  font-size: 12px;"
+            "}"
+        );
+
+        // Let LinBox::paintEvent render one unified background for the full box.
+        // Keeping title/content transparent avoids subtle alpha/color mismatches.
+        m_titleBar->setStyleSheet(
+            "QWidget#titleBar { background: transparent; border-radius: 0px; }"
+            "QToolTip {"
+            "  color: #1b1b1b;"
+            "  background-color: #ffffff;"
+            "  border: 1px solid #e5e5e5;"
+            "  border-radius: 6px;"
+            "  padding: 4px 8px;"
+            "  font-size: 12px;"
+            "}"
+        );
+        m_contentArea->setStyleSheet("QWidget#contentArea { background: transparent; border-radius: 0px; }");
+        m_stylesInitialized = true;
+    }
+    updateVisualAppearance();
 }
 
 void LinBox::scheduleBlurRefresh()
@@ -461,12 +550,8 @@ void LinBox::scheduleBlurRefresh()
 
 namespace {
 
-bool isPixmapEffectivelyTransparent(const QPixmap& pixmap, int alphaThreshold = 10)
+bool isImageEffectivelyTransparent(const QImage& img, int alphaThreshold = 10)
 {
-    if (pixmap.isNull()) {
-        return true;
-    }
-    const QImage img = pixmap.toImage();
     if (img.isNull()) {
         return true;
     }
@@ -518,14 +603,8 @@ QPixmap LinBox::captureBackgroundPixmap() const
     background.setDevicePixelRatio(dpr);
     background.fill(Qt::transparent);
 
-    // 1. Search for ancestor LinDesktop to retrieve the pristine, unpolluted wallpaper.
-    LinDesktop* desktop = nullptr;
-    for (QWidget* w = parentWidget(); w; w = w->parentWidget()) {
-        if (auto* d = qobject_cast<LinDesktop*>(w)) {
-            desktop = d;
-            break;
-        }
-    }
+    // 1. Retrieve cached ancestor LinDesktop for pristine, unpolluted wallpaper.
+    LinDesktop* desktop = resolveDesktop();
 
     bool hasWallpaper = false;
     if (desktop && !desktop->scaledWallpaperPixmap().isNull()) {
@@ -540,8 +619,7 @@ QPixmap LinBox::captureBackgroundPixmap() const
         if (!validCrop.isEmpty()) {
             QPainter p(&background);
             p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            const QPixmap cropped = wp.copy(validCrop);
-            p.drawPixmap(0, 0, width(), height(), cropped);
+            p.drawPixmap(QRect(0, 0, width(), height()), wp, validCrop);
             hasWallpaper = true;
         }
     }
@@ -567,8 +645,12 @@ QPixmap LinBox::captureBackgroundPixmap() const
         if (!s_cachedWp.isNull()) {
             QPainter p(&background);
             p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            const QRect screenGeom = QApplication::primaryScreen()
-                ? QApplication::primaryScreen()->geometry()
+            QScreen* currentScreen = QGuiApplication::screenAt(mapToGlobal(QPoint(width() / 2, height() / 2)));
+            if (!currentScreen) {
+                currentScreen = windowHandle() ? windowHandle()->screen() : QApplication::primaryScreen();
+            }
+            const QRect screenGeom = currentScreen
+                ? currentScreen->geometry()
                 : QRect(0, 0, 1920, 1080);
             const QPoint globalPos = mapToGlobal(QPoint(0, 0));
             const qreal ratioX = (qreal)s_cachedWp.width() / (qreal)qMax(1, screenGeom.width());
@@ -649,24 +731,72 @@ void LinBox::updateBlurCache()
         return;
     }
 
+    // Fast path: when no sibling widgets overlap this box and LinDesktop already provides
+    // the pre-blurred wallpaper + desktop icons base, skip capture and CPU blur entirely.
+    LinDesktop* desktop = resolveDesktop();
+    if (desktop && !desktop->blurredWallpaperPixmap().isNull() && !hasOverlappingSiblingWidgets()) {
+        ++m_blurGeneration;
+        if (!m_blurCache.isNull()) {
+            m_blurCache = QPixmap();
+        }
+        update();
+        return;
+    }
+
     const QPixmap captured = captureBackgroundPixmap();
     if (captured.isNull()) {
+        ++m_blurGeneration;
         m_blurCache = QPixmap();
         return;
     }
 
     const QRect contentRect = rect().adjusted(m_borderWidth, m_borderWidth, -m_borderWidth, -m_borderWidth);
     if (contentRect.width() <= 0 || contentRect.height() <= 0) {
+        ++m_blurGeneration;
         m_blurCache = QPixmap();
         return;
     }
 
-    const QPixmap contentCapture = captured.copy(contentRect);
-    m_blurCache = buildAcrylicWallpaperBase(contentCapture);
-    if (isPixmapEffectivelyTransparent(m_blurCache, 40)) {
+    const qreal dpr = qMax<qreal>(1.0, captured.devicePixelRatio());
+    const QRect physicalCrop(qRound(contentRect.x() * dpr),
+                             qRound(contentRect.y() * dpr),
+                             qRound(contentRect.width() * dpr),
+                             qRound(contentRect.height() * dpr));
+    const QRect validCrop = physicalCrop.intersected(QRect(0, 0, captured.width(), captured.height()));
+    if (validCrop.isEmpty()) {
+        ++m_blurGeneration;
         m_blurCache = QPixmap();
+        return;
     }
-    update();
+
+    const QImage sourceImage = captured.copy(validCrop).toImage();
+    if (sourceImage.isNull()) {
+        ++m_blurGeneration;
+        m_blurCache = QPixmap();
+        return;
+    }
+
+    const quint64 generation = ++m_blurGeneration;
+    QPointer<LinBox> self(this);
+
+    QThreadPool::globalInstance()->start([self, sourceImage, dpr, generation]() {
+        QImage blurredImage = buildAcrylicWallpaperBaseImage(sourceImage, dpr);
+        if (isImageEffectivelyTransparent(blurredImage, 40)) {
+            blurredImage = QImage();
+        }
+
+        if (!self) {
+            return;
+        }
+
+        QMetaObject::invokeMethod(self, [self, blurredImage, generation]() {
+            if (!self || self->m_blurGeneration != generation || !self->m_glassEffect) {
+                return;
+            }
+            self->m_blurCache = blurredImage.isNull() ? QPixmap() : QPixmap::fromImage(blurredImage);
+            self->update();
+        }, Qt::QueuedConnection);
+    });
 }
 
 

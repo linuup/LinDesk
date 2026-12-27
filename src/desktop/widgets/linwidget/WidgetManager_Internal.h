@@ -24,7 +24,9 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QPainter>
+#include <QPointer>
 #include <QProcess>
+#include <QThreadPool>
 #include <QDebug>
 #include <QGuiApplication>
 #include <QScreen>
@@ -46,7 +48,6 @@
 
 namespace LinWidget {
 namespace {
-constexpr int kRuntimeHealthCheckIntervalMs = 2500;
 constexpr int kMaxWidgetInstancesPerRegistry = 3;
 constexpr qint64 kWidgetStorageQuotaBytes = 16LL * 1024LL * 1024LL;
 

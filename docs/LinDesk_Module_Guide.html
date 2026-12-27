@@ -91,34 +91,35 @@
 <div class="wrap">
 <nav class="doc-nav">
     <a href="LinDesk_Docs_Index.html">文档中心</a>
+    <a href="release-notes.md">发布日志</a>
     <a href="LinDesk_Product_Intro.html">产品介绍</a>
     <a href="LinDesk_Module_Guide.html" class="active">模块介绍</a>
     <a href="LinDesk_Architecture_Guide.html">架构指南</a>
     <a href="LinDesk_Todo.html">任务清单</a>
     <a href="LinDesk_Widget_Platform_Plan.html">组件平台</a>
-    <a href="LinDesk_Widget_Management_Interaction_Plan.html">组件管理与交互</a>
     <a href="LinWidget_Protocol.html">组件通信协议</a>
 </nav>
 
 <header class="doc-head">
   <h1>LinDesk 模块介绍文档</h1>
   <div class="meta">
-    <span>版本：1.0.8 Stable</span>
-    <span>技术栈：Qt 5 / C++20 / CMake + vcpkg</span>
-    <span>平台：Windows x64</span>
-    <span>整理日期：2026-10-12</span>
+    <span>版本：2.1.1 Stable</span>
+    <span>技术栈：Qt 5 / C++20 / React 18 / TypeScript / Vite / Tailwind CSS</span>
+    <span>平台：Windows x86 与 x64</span>
+    <span>整理日期：2026-11-22</span>
   </div>
 </header>
 
 <section>
   <h2>1. 项目概览</h2>
-  <p>LinDesk 是一款 Windows 桌面整理软件（对标腾讯桌面整理、Codesker），用于桌面图标管理、分类整理、批量操作与个性化桌面管理。主体代码位于 <code>src/</code>，由单个 CMake 工程统一构建，另含更新模块、Win11 右键菜单宿主与 OCR 插件等配套工程。</p>
+  <p>LinDesk 是一款 Windows 现代桌面增强系统，用于桌面图标管理、收纳盒分类组织、桌面网页组件运行与动态壁纸工坊。主体代码涵盖 <code>src/</code> 原生底座与 <code>web/hub/</code> 纯前端工程，由单个 CMake 顶层工程统一协调，同时包含更新模块、Win11 菜单宿主与发布自动化脚本等配套基础设施。</p>
   <p>工程要点：</p>
   <ul>
-    <li>版本号单一来源：<code>CMakeLists.txt</code> 中 <code>LINDESK_VERSION_*</code> 定义，通过 <code>configure_file</code> 生成 <code>src/app/Version.h</code>、<code>LinDesk.rc</code> 与安装脚本。</li>
-    <li>依赖管理：vcpkg（<code>vcpkg.json</code>），Qt5 组件包括 Widgets、WinExtras、Core、Network、OpenGL、Svg、Multimedia、LinguistTools、Concurrent。</li>
-    <li>CEF（Chromium Embedded Framework）为可选集成：<code>3rdparty/cef</code> 存在时启用 <code>LINDESK_HAS_CEF</code> 并构建 OSR 子进程；WebView2 同样按目录探测启用。</li>
-    <li>多语言：<code>translations/</code> 下维护 <code>lindesk_zh_CN.ts</code>、<code>lindesk_en_US.ts</code>，构建时经 Qt Linguist 编译为 .qm 并拷贝到输出目录。</li>
+    <li>版本号单一来源：根目录 <code>CMakeLists.txt</code> 定义版本常量，通过模板配置生成版本头文件、资源文件与安装脚本。</li>
+    <li>依赖管理：统一通过 vcpkg 接入第三方库，包含图形、网络、多媒体与语言工具链。</li>
+    <li>Chromium 嵌入式框架集成：构建 OSR 离屏渲染子进程并为组件与前端 Hub 提供统一渲染容器。</li>
+    <li>前端工程化：<code>web/hub/</code> 为独立的现代单页应用，产物自动同步至输出目录由 C++ 宿主窗口加载。</li>
+    <li>多语言系统：维护中英文翻译源文件，构建时自动编译并部署至输出目录。</li>
   </ul>
 </section>
 
@@ -126,236 +127,158 @@
   <h2>2. 顶层目录结构</h2>
   <div class="tbl-scroll">
   <table>
-    <colgroup><col style="width:20%"><col style="width:80%"></colgroup>
+    <colgroup><col style="width:24%"><col style="width:76%"></colgroup>
     <tr><th>目录</th><th>说明</th></tr>
-    <tr><td><code>src/</code></td><td>主程序全部源码与资源（模块划分见第 3 节）</td></tr>
-    <tr><td><code>3rdparty/</code></td><td>第三方 SDK，当前为 CEF（Chromium Embedded Framework）</td></tr>
-    <tr><td><code>Plugins/OCRModule/</code></td><td>OCR 插件工程（动态库），实现 <code>IOCRPlugin</code> 接口</td></tr>
-    <tr><td><code>W11MenuUI/</code></td><td>Win11 右键菜单宿主 <code>Win11MenuIsland</code>（外部 vcxproj 工程）及 <code>Win11ContextMenu</code></td></tr>
-    <tr><td><code>LinDeskUpdate/</code></td><td>更新模块，独立 CMake 子工程（<code>add_subdirectory</code>）</td></tr>
-    <tr><td><code>installer/</code></td><td>Inno Setup 安装脚本（<code>package.iss</code>）</td></tr>
-    <tr><td><code>scripts/</code></td><td>构建辅助脚本（如 <code>download_cef.ps1</code>）</td></tr>
-    <tr><td><code>tests/</code></td><td>单元测试源码（GTest）</td></tr>
-    <tr><td><code>translations/</code></td><td>多语言翻译源文件（ts / qm）</td></tr>
-    <tr><td><code>Openssl/</code></td><td>OpenSSL DLL（构建后拷贝到输出目录）</td></tr>
-    <tr><td><code>vcpkg_installed/</code></td><td>vcpkg 安装的三方依赖（x64-windows）</td></tr>
+    <tr><td><code>src/</code></td><td>主程序全部 C++ 源码与资源文件，包含底座画布、盒子、设置中心与服务层</td></tr>
+    <tr><td><code>web/hub/</code></td><td>LinDesk Hub 现代前端源码工程，技术栈为 React 18、TypeScript、Vite 与 Tailwind CSS</td></tr>
+    <tr><td><code>widgets/</code></td><td>原生桌面小组件权威源码根目录，包含系统监视器与天气等标准组件</td></tr>
+    <tr><td><code>wallpapers/</code></td><td>动态壁纸权威资源根目录</td></tr>
+    <tr><td><code>3rdparty/</code></td><td>第三方 SDK，主要为 Chromium Embedded Framework 预编译二进制</td></tr>
+    <tr><td><code>Plugins/OCRModule/</code></td><td>文字识别插件动态库子工程</td></tr>
+    <tr><td><code>W11MenuUI/</code></td><td>Win11 右键菜单宿主与独立进程工程</td></tr>
+    <tr><td><code>LinDeskUpdate/</code></td><td>自动更新模块独立子工程</td></tr>
+    <tr><td><code>installer/</code></td><td>Inno Setup 双架构安装程序打包脚本</td></tr>
+    <tr><td><code>scripts/</code></td><td>自动化脚本，重点包含全自动化发布脚本 publish_release.py</td></tr>
+    <tr><td><code>tests/</code></td><td>单元测试源码集合</td></tr>
+    <tr><td><code>translations/</code></td><td>多语言翻译源文件与编译规则</td></tr>
   </table>
   </div>
 </section>
 
 <section>
-  <h2>3. 模块划分</h2>
-  <p><code>src/</code> 下共 10 个模块目录，其中 <code>desktop</code> 内嵌 <code>widgets/linwidget</code> 与 <code>widgets/cef</code> 两个子系统。</p>
+  <h2>3. 核心模块划分</h2>
+  <p><code>src/</code> 下主要划分为以下核心业务与支撑模块：</p>
 
   <h3>3.1 app —— 应用入口与全局配置</h3>
-  <p>主窗口与应用级配置。主程序入口由 <code>LinDesk</code> 主窗口承载，启动时加载字体、语言与启动参数。</p>
+  <p>主程序启动入口由主窗口类承载，启动时加载字体、多语言翻译以及命令行配置。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
     <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>LinDesk</code></td><td>主窗口（单例），处理桌面右键菜单事件，作为整体 UI 根容器</td></tr>
-    <tr><td><code>AppFonts</code></td><td>应用字体加载与管理</td></tr>
+    <tr><td><code>LinDesk</code></td><td>主窗口单例，监听桌面事件与整体根容器生命周期调度</td></tr>
+    <tr><td><code>AppFonts</code></td><td>应用字体加载与字形注册</td></tr>
     <tr><td><code>AppLaunchOptions</code></td><td>启动命令行参数解析</td></tr>
-    <tr><td><code>LanguageManager</code></td><td>语言/多语言切换，配合 translations 目录</td></tr>
-    <tr><td><code>Version</code></td><td>版本号定义（由 CMake 生成）</td></tr>
+    <tr><td><code>LanguageManager</code></td><td>多语言动态切换与翻译资源绑定</td></tr>
+    <tr><td><code>Version</code></td><td>版本号与构建时间常量定义</td></tr>
   </table>
   </div>
 
-  <h3>3.2 desktop —— 桌面画布与图标管理（核心模块）</h3>
-  <p>桌面整理的核心：负责图标列表渲染、框选、拖拽、重命名、右键菜单等交互。分层结构与 <code>Readme.md</code> 描述一致：<code>ListView</code>（图标项）→ <code>SelectArea</code>（框选层）→ <code>LinDesktop</code>（控制层）。组件渲染走统一绘制管线（壁纸 → CEF OSR 组件画布 → 图标层），详见 <a href="LinDesk_Architecture_Guide.html">架构指南</a>。</p>
+  <h3>3.2 desktop —— 桌面画布与图标管理</h3>
+  <p>桌面整理核心：负责图标列表渲染、框选、拖拽、重命名与上下文菜单交互。组件渲染走统一绘制管线，从壁纸层、离屏组件画布到顶层图标统一混流合成。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
     <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>LinDesktop</code></td><td>桌面画布根控件：组合 ListView、SelectArea、组件画布、桌面监控，处理鼠标事件与透明度过渡</td></tr>
-    <tr><td><code>ListView</code></td><td>图标列表视图，单层自绘 QPainter 统一管线；集成盲打跳选定位（Type-to-Select）、双击空白隐藏桌面淡入淡出（220ms InOutQuad）、Ctrl+Z 撤销桥接、High-DPI 全链路缩放与 QuadTree 裁剪</td></tr>
-    <tr><td><code>SelectArea</code></td><td>纯 QPainter 直绘框选矩形，联合脏矩形局部重绘，零残影且无子控件树开销</td></tr>
-    <tr><td><code>ListViewModel</code> / <code>DesktopRootItemModel</code></td><td>列表与桌面根项的数据模型</td></tr>
-    <tr><td><code>DesktopRootItemState</code> / <code>DesktopRootItemRenderData</code></td><td>桌面根项的状态与渲染数据</td></tr>
-    <tr><td><code>DesktopItemRenderCacheHelper</code></td><td>图标项渲染缓存，提升重绘性能</td></tr>
-    <tr><td><code>ListViewDragDropHelper</code></td><td>图标拖拽逻辑（拖入盒子、分类等）</td></tr>
-    <tr><td><code>ListViewFileOpsHelper</code></td><td>文件级操作（移动、删除等）</td></tr>
-    <tr><td><code>ListViewMappedBoxHelper</code></td><td>图标映射到盒子的归属逻辑</td></tr>
-    <tr><td><code>ListViewSelectionController</code> / <code>ListViewSelectionHelper</code> / <code>ListViewSelectionSnapshot</code></td><td>多选状态控制、辅助与快照</td></tr>
-    <tr><td><code>ListViewDebugPanel</code></td><td>列表调试面板</td></tr>
-    <tr><td><code>RightMenu</code></td><td>右键快捷菜单</td></tr>
+    <tr><td><code>LinDesktop</code></td><td>桌面画布根控件，组合图标视图、框选层、组件画布与系统监控</td></tr>
+    <tr><td><code>ListView</code></td><td>图标列表视图，单层自绘统一管线，集成盲打跳选定位、双击空白隐藏桌面渐变、撤销操作桥接、高分辨率全链路缩放与空间索引裁剪</td></tr>
+    <tr><td><code>SelectArea</code></td><td>画笔直绘框选矩形，联合脏矩形局部重绘，零残影且无子控件树开销</td></tr>
+    <tr><td><code>DesktopItemRenderCacheHelper</code></td><td>图标项渲染缓存与局部更新优化</td></tr>
+    <tr><td><code>ListViewDragDropHelper</code></td><td>图标拖拽逻辑，支持拖入收纳盒与自由排列</td></tr>
+    <tr><td><code>ListViewFileOpsHelper</code></td><td>文件级底层操作，涵盖移动与删除</td></tr>
     <tr><td><code>RenameManager</code> / <code>FilenameEditor</code></td><td>图标重命名管理与内联编辑框</td></tr>
-    <tr><td><code>DesktopSnakeGame</code></td><td>桌面小游戏（贪吃蛇）</td></tr>
-    <tr><td><code>Win11MenuBridge</code></td><td>与 Win11 右键菜单宿主（Win11MenuIsland）通信</td></tr>
+    <tr><td><code>Win11MenuBridge</code></td><td>与独立右键菜单宿主进程双向通信</td></tr>
   </table>
   </div>
 
-  <h4>3.2.1 desktop/widgets/linwidget —— LinWidget 桌面小组件与动态壁纸运行时</h4>
-  <p>桌面小组件与动态壁纸系统的业务核心：统一包管理与分流安装、配置与布局持久化、系统级原生能力总控与安全拦截。架构细节见 <a href="LinDesk_Architecture_Guide.html">架构指南</a> 与 <a href="LinDesk_Widget_Platform_Plan.html">组件平台方案</a>。</p>
+  <h4>3.2.1 desktop/widgets/linwidget —— 组件与壁纸运行时核心</h4>
+  <p>小组件与动态壁纸系统总控，负责包规范管理、物理分流安装、配置持久化与原生能力调度。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
     <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>WidgetManager</code></td><td>组件系统总控：组件生命周期调度、动态壁纸单例管控与全屏视口自适应、系统原生桥接消息处理、壁纸工坊属性实时派发</td></tr>
-    <tr><td><code>WidgetPackage</code></td><td>统一包规范与物理分流安装器：<code>manifest.json</code> 加载校验、<code>.lw</code> 压缩包安全解压与文件夹安装、依据组件类型物理分流归档</td></tr>
-    <tr><td><code>LinWidgetTypes</code></td><td>规范核心类型定义：支持组件与壁纸类型识别、壁纸元数据、Manifest 序列化与校验</td></tr>
-    <tr><td><code>WidgetRegistryManager</code></td><td>注册表与热目录同步：扫描组件与壁纸目录、明文项目即时加载与持久化同步</td></tr>
-    <tr><td><code>ConfigManager</code> / <code>LayoutManager</code></td><td>组件配置序列化与桌面空间多维布局管理</td></tr>
-    <tr><td><code>WidgetSettingsDialog</code></td><td>组件设置对话框与声明式 schema 动态表单生成</td></tr>
-    <tr><td><code>WidgetMessageTypes</code></td><td>标准化轻量级 IPC 信封格式与错误码常量</td></tr>
-    <tr><td><code>LinWidgetProjectTools</code></td><td>组件开发辅助工具：模板工程脚手架与目录打包</td></tr>
+    <tr><td><code>WidgetManager</code></td><td>组件系统总控：生命周期调度、壁纸单例管控、原生桥接消息处理与工坊属性分发</td></tr>
+    <tr><td><code>WidgetPackage</code></td><td>统一包规范与物理分流安装器：清单校验、压缩包解压与依据类型向专属目录物理归档</td></tr>
+    <tr><td><code>LinWidgetTypes</code></td><td>组件与壁纸元数据定义、序列化与校验规则</td></tr>
+    <tr><td><code>WidgetRegistryManager</code></td><td>目录扫描、组件注册表热同步与状态维护</td></tr>
+    <tr><td><code>ConfigManager</code> / <code>LayoutManager</code></td><td>配置持久化与桌面多维坐标布局管理</td></tr>
   </table>
   </div>
 
-  <h4>3.2.2 desktop/widgets/cef —— CEF OSR 离屏渲染与桥接集成</h4>
-  <p>基于 Chromium Embedded Framework 的高帧率离屏渲染（OSR）引擎与原生 JavaScript 桥接层，为小组件和动态壁纸提供纯 Web 开放运行环境。</p>
+  <h4>3.2.2 desktop/widgets/cef —— 离屏渲染与原生桥接</h4>
+  <p>基于 Chromium 的离屏渲染引擎与底层 JavaScript 桥接层，提供纯标准网页运行环境。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
     <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>CefManager</code></td><td>CEF 生命周期总控、全局多进程初始化、<code>linwidget://</code> 自定义安全域 Scheme 注册与崩溃转储配置</td></tr>
-    <tr><td><code>CefOsrBrowserInstance</code></td><td>单组件/壁纸 OSR 浏览器实例：像素帧缓冲管理；JavaScript 现代标准 <code>window.LinDesk</code>（system / shell / widget / wallpaper）三合一接口注入；本地资源防目录穿越加载器；大文件视频流式协议（<code>linwidget://media?path=</code>）；<kbd>F12</kbd> DevTools 弹出；<kbd>Ctrl</kbd>+<kbd>R</kbd> 与 <kbd>F5</kbd> 原生无缓存热重载拦截</td></tr>
-    <tr><td><code>CefOsrRenderHandler</code></td><td>离屏渲染回调处理，将 Chromium 脏矩形与色彩帧高效提交至 QPainter 桌面合成管线</td></tr>
-    <tr><td><code>LinWidgetCanvasWidget</code></td><td>组件画布控件，承载 OSR 内容显示与输入事件穿透仲裁</td></tr>
-    <tr><td><code>LinHubWebWidget</code></td><td>LinDesk Hub 独立窗口专用的 CEF 浏览器嵌入控件，承载壁纸工坊 Web SPA 单页</td></tr>
+    <tr><td><code>CefManager</code></td><td>生命周期总控、全局进程初始化、安全域自定义协议注册与崩溃转储配置</td></tr>
+    <tr><td><code>CefOsrBrowserInstance</code></td><td>离屏浏览器实例：像素帧缓冲管理、标准原生扩展注入、防目录穿越资源加载器、流式多媒体协议支持、开发者工具呼出与快捷键热重载拦截</td></tr>
+    <tr><td><code>CefOsrRenderHandler</code></td><td>离屏渲染回调，将浏览器脏矩形帧提交至统一桌面绘制管线</td></tr>
+    <tr><td><code>LinWidgetCanvasWidget</code></td><td>组件画布控件，承载渲染内容显示与鼠标穿透仲裁</td></tr>
+    <tr><td><code>WallpaperStudioWindow</code></td><td>LinDesk Hub 独立窗口 C++ 宿主壳，负责加载纯前端工坊单页应用并提供通信网桥</td></tr>
   </table>
   </div>
 
-  <h3>3.3 box —— 桌面盒子</h3>
-  <p>可折叠的盒子容器，把桌面图标按文件夹/分类收纳组织，支持图标、列表两种显示模式。</p>
+  <h3>3.3 box —— 桌面收纳盒</h3>
+  <p>可折叠的卡片容器，将桌面图标按文件夹或自定义分类组织，支持多种显示形态与平滑缓动折叠。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
     <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>LinBox</code></td><td>桌面收纳盒控件：平滑弹性高度折叠缓动（200ms OutCubic）、标题栏四分区双击命中模型（文本重命名/空白折叠/图标打开目录）、鼠标悬停自动展开 (Auto-Peek Roll-up)、12px 屏幕与同屏盒子 0 缝隙磁吸对齐、High-DPI 亚克力毛玻璃适配</td></tr>
-    <tr><td><code>BoxManager</code></td><td>盒子生命周期管理（创建/销毁/查找/置顶）、布局与图标归属持久化（saveAll/loadAll）、文件归属查询</td></tr>
+    <tr><td><code>LinBox</code></td><td>收纳盒控件：平滑高度折叠缓动、标题栏分区双击响应、鼠标悬停自动下卷展开、12 像素磁吸对齐与毛玻璃视觉效果</td></tr>
+    <tr><td><code>BoxManager</code></td><td>收纳盒生命周期管理、布局与图标归属持久化以及关联目录变动同步</td></tr>
   </table>
   </div>
 
-  <h3>3.4 models —— 数据模型</h3>
-  <p>与桌面/文件相关的数据模型与空间结构。</p>
+  <h3>3.4 services —— 基础服务层</h3>
+  <p>跨模块底层系统集成能力，涵盖硬件遥测、图标缓存、更新调度、热键管理与日志崩溃捕获。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
     <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>DeskFileModel</code></td><td>桌面文件数据模型（名称、路径、图标路径）</td></tr>
-    <tr><td><code>DesktopQuadTree</code></td><td>桌面图标空间四叉树，用于布局/碰撞检测</td></tr>
-    <tr><td><code>data/ListItemData</code></td><td>列表项数据定义</td></tr>
+    <tr><td><code>SystemInfoService</code></td><td>硬件遥测解耦服务：拆分为处理器、内存、显卡、磁盘、网络与电源电池六大独立检测器子模块，精准感知无电池设备形态并提供独立状态上报</td></tr>
+    <tr><td><code>IconCacheManager</code></td><td>两级图标缓存：内存单例共享池、磁盘哈希索引缓存、异步线程解码与渐进平滑淡入</td></tr>
+    <tr><td><code>LayoutPersistenceService</code></td><td>桌面布局、收纳盒与组件状态持久化存储</td></tr>
+    <tr><td><code>LogManager</code></td><td>基于统一日志库的多进程分文件滚动日志管理</td></tr>
+    <tr><td><code>CrashHandler</code></td><td>未处理异常捕获与微转储文件生成</td></tr>
+    <tr><td><code>update/UpdateChecker</code></td><td>更新检查、版本号语义比对与安装包下载流调度</td></tr>
   </table>
   </div>
 
-  <h3>3.5 monitor —— 文件系统与配置监控</h3>
-  <p>监听系统级事件：桌面文件变化、Windows 配置变化、桌面信息变化，并转换为应用内事件。</p>
+  <h3>3.5 web/hub —— 现代前端工坊与管理中心</h3>
+  <p>纯现代前端架构，承载 LinDesk Hub 全部前台视图，与 C++ 宿主通过桥接通信协议协作。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
-    <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>DirectoryMonitor</code> / <code>LinDirectoryMonitor</code></td><td>基于 Windows SHChangeNotify 的文件系统事件监听（创建/删除/重命名/属性变化/驱动器变化等）</td></tr>
-    <tr><td><code>WindowsConfigMonitor</code></td><td>Windows 配置/注册表变化监听</td></tr>
-    <tr><td><code>DesktopInfoMonitor</code></td><td>桌面信息监控</td></tr>
-    <tr><td><code>IDirectoryMonitorInterface</code> / <code>IListenerInterface</code> / <code>IRegistryListenerInterface</code></td><td>监听器抽象接口</td></tr>
+    <tr><th>关键模块</th><th>职责</th></tr>
+    <tr><td><code>App.tsx</code></td><td>单页主调度中心、标签导航、进程间通信双向总线与轻量静默通道路由</td></tr>
+    <tr><td><code>WallpaperStudio.tsx</code></td><td>二合一壁纸工坊：左侧流式画廊与拖拽导入，右侧十六比九物理画板、桌面图标透视浮层、作者属性表单与通用外挂控制项</td></tr>
+    <tr><td><code>WidgetCenter.tsx</code></td><td>桌面小组件中心：组件卡片启闭、状态展示与脚手架一键生成</td></tr>
+    <tr><td><code>PowerView.tsx</code></td><td>能效监控状态机：展示交流供电 60 帧率、电池节电 30 帧率、全屏独占 0% 挂起与智能休眠状态</td></tr>
+    <tr><td><code>DevConsole.tsx</code></td><td>开发者控制台：底层进程间通信报文实时抓包与日志监控</td></tr>
+    <tr><td><code>services/ipc.ts</code></td><td>统一前端通信接口，封装 JSON-RPC 消息收发与广播订阅</td></tr>
   </table>
   </div>
 
-  <h3>3.6 services —— 服务层</h3>
-  <p>跨模块的基础能力：Windows 系统集成、系统信息、更新、持久化、热键、图标缓存、日志、崩溃处理等。</p>
+  <h3>3.6 ui —— 原生客户端设置中心</h3>
+  <p>全面遵循 Windows 11 WinUI 3 Fluent Design 官方设计标准构建原生设置界面。</p>
   <div class="tbl-scroll">
   <table>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
-    <tr><th>关键类 / 子目录</th><th>职责</th></tr>
-    <tr><td><code>SystemApi/</code></td><td>Windows 系统集成：<code>SystemApi</code>、<code>ShellContextMenu</code>（Shell 右键菜单）、<code>MenuHelper</code>、<code>ResourceHelper</code>、<code>WindowSubclassWrapper</code> 及枚举/类型定义</td></tr>
-    <tr><td><code>SystemInfo/SystemInfoService</code></td><td>系统信息采集（CPU / GPU / 内存，基于 Iphlpapi、Dxgi、Pdh）</td></tr>
-    <tr><td><code>update/</code></td><td>更新模块：<code>UpdateChecker</code>（版本检查/比较）、<code>UpdateDownloader</code>（下载）、<code>UpdateTypes</code>（数据结构）</td></tr>
-    <tr><td><code>HotkeyManager</code></td><td>全局快捷键注册与管理</td></tr>
-    <tr><td><code>IconCacheManager</code></td><td>两级图标缓存：内存级通用扩展名单例共享池（99% 命中）+ 本地磁盘持久化缓存 (%APPDATA%/LinDesk/IconCache/) + 线程池异步解码与 0ms 骨架占位 + 100ms 局部渐进淡入</td></tr>
-    <tr><td><code>LayoutPersistenceService</code></td><td>桌面布局与盒子状态持久化（收集/保存/加载图标位置与显示规则）</td></tr>
-    <tr><td><code>DesktopItemLoader</code></td><td>桌面图标加载</td></tr>
-    <tr><td><code>DpiCoordinateHelper</code> / <code>DpiScaleHelper</code></td><td>DPI 坐标换算与缩放适配</td></tr>
-    <tr><td><code>LogManager</code></td><td>日志管理</td></tr>
-    <tr><td><code>CrashHandler</code> / <code>DebugInfoExporter</code></td><td>崩溃处理与调试信息导出</td></tr>
-    <tr><td><code>AppPaths</code> / <code>SysInfoUtil</code></td><td>应用路径与系统信息工具</td></tr>
-    <tr><td><code>LinDeskHoveredItemServer</code> / <code>SpaceLookIpcClient</code></td><td>悬停项服务与 SpaceLook IPC 客户端</td></tr>
-    <tr><td><code>ShellMenuExclusionStore</code></td><td>Shell 菜单排除项存储</td></tr>
-    <tr><td><code>WinBlurHelper</code></td><td>窗口模糊特效辅助</td></tr>
+    <tr><th>关键模块</th><th>职责</th></tr>
+    <tr><td><code>SettingUI</code></td><td>设置中心主入口：包含常规、桌面、收纳盒、右键菜单、小组件与关于等模块化页面</td></tr>
+    <tr><td><code>FluentDialog</code></td><td>统一提示、告警与确认交互对话框，杜绝系统原生弹窗风格割裂</td></tr>
+    <tr><td><code>FluentNavigationPanel</code></td><td>固定宽度导航面板，配置中性灰选中态与强调色竖条指示器</td></tr>
   </table>
   </div>
-
-  <h3>3.7 plugins —— 插件体系</h3>
-  <p>基于 Qt 插件机制的动态库扩展体系，提供插件生命周期与能力接口。</p>
-  <div class="tbl-scroll">
-  <table>
-    <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
-    <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>ILinPlugin</code></td><td>插件基接口：标识（pluginId/pluginName/pluginDescription）、生命周期（onInit/onUnload/onSettingsRequested/onTrigger）、可选自定义热键（customHotkey）</td></tr>
-    <tr><td><code>IOCRPlugin</code></td><td>OCR 能力扩展接口（<code>recognizeText</code>）</td></tr>
-    <tr><td><code>PluginManager</code></td><td>插件发现与加载（DLL）、热键注册、启用状态管理、按 ID 触发插件</td></tr>
-  </table>
-  </div>
-  <p class="note">现网插件：<code>Plugins/OCRModule</code> 为默认构建的 OCR 插件（<code>LINDESK_BUILD_OCR_PLUGIN</code>，默认 ON）。</p>
-
-  <h3>3.8 ai —— AI 对话能力</h3>
-  <p>多厂商大模型对话能力：统一的客户端抽象、请求管理与后台工作线程。</p>
-  <div class="tbl-scroll">
-  <table>
-    <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
-    <tr><th>关键类</th><th>职责</th></tr>
-    <tr><td><code>AIClient</code></td><td>客户端入口与 <code>ProviderKind</code> 提供商枚举</td></tr>
-    <tr><td><code>client/AIProviderBase</code> 及实现</td><td>提供商抽象基类与实现：OpenAI、Claude、Google、Ollama 客户端</td></tr>
-    <tr><td><code>AICoreService</code></td><td>核心服务：provider 切换、消息发送/流式回复/取消/超时，工作线程模型</td></tr>
-    <tr><td><code>AIWorker</code></td><td>后台工作线程，执行网络请求</td></tr>
-    <tr><td><code>AIRequestManager</code></td><td>请求管理</td></tr>
-  </table>
-  </div>
-
-  <h3>3.9 ui —— 界面控件与设置</h3>
-  <p>Fluent 风格控件库、设置界面与桌面文字预览渲染。</p>
-  <div class="tbl-scroll">
-  <table>
-    <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
-    <tr><th>关键类 / 子目录</th><th>职责</th></tr>
-    <tr><td><code>Fluent/</code></td><td>Fluent 风格控件库：<code>FluentBaseWidget</code>、<code>FluentBaseDialog</code>、<code>FluentDialog</code>、<code>FluentButton</code>、<code>FluentCard</code>、<code>FluentCheckBox</code>、<code>FluentColorWheel</code>、<code>FluentComboBox</code>、<code>FluentDragTip</code>、<code>FluentInfoTip</code>、<code>FluentInput</code>、<code>FluentResultView</code>、<code>FluentToggleSwitch</code>、<code>FluentWidget</code></td></tr>
-    <tr><td><code>SettingUI</code></td><td>设置主界面：常规设置、盒子/组件配置、更新检查与下载等入口</td></tr>
-    <tr><td><code>SoftDesktopTextRenderer</code></td><td>桌面文字渲染与描边/发光效果</td></tr>
-  </table>
-  </div>
-
-  <h3>3.10 resources —— 应用资源</h3>
-  <p>图标、样式等应用资源（.qrc 打包，构建后拷贝到输出目录 <code>resources/</code>）。</p>
 </section>
 
 <section>
-  <h2>4. 模块依赖关系</h2>
-  <div class="map">
-    <div class="map-row"><span class="map-box main">app（入口 / 主窗口）</span></div>
-    <div class="map-row"><span class="map-arrow">└─ 加载与组合</span></div>
-    <div class="map-row"><span class="map-box main">desktop（桌面画布 + 图标管理）</span><span class="map-arrow">└─ widgets/linwidget ─ widgets/cef</span></div>
-    <div class="map-row"><span class="map-arrow">│   ├─ 收纳</span><span class="map-box">box（盒子）</span></div>
-    <div class="map-row"><span class="map-arrow">│   ├─ 使用</span><span class="map-box">models（数据模型）</span></div>
-    <div class="map-row"><span class="map-arrow">│   ├─ 依赖</span><span class="map-box">services（系统集成/持久化/热键/更新…）</span></div>
-    <div class="map-row"><span class="map-arrow">│   ├─ 订阅事件</span><span class="map-box">monitor（文件/配置监控）</span></div>
-    <div class="map-row"><span class="map-arrow">│   ├─ 扩展</span><span class="map-box">plugins（插件）</span></div>
-    <div class="map-row"><span class="map-arrow">│   └─ 使用</span><span class="map-box">ui（Fluent 控件 + 设置界面）</span></div>
-    <div class="map-row"><span class="map-arrow">└─ 独立能力</span><span class="map-box">ai（AI 对话）</span></div>
-  </div>
-  <p class="map-note">说明：<code>app</code> 为入口；<code>desktop</code> 依赖 <code>box</code>、<code>models</code>、<code>services</code>、<code>monitor</code>、<code>plugins</code>、<code>ui</code>；<code>monitor</code> 将系统事件转换为应用事件供桌面层消费；<code>services</code> 提供跨模块公共服务；<code>ai</code> 相对独立。以上为代码层面的模块归属关系，不表示严格分层架构。</p>
-</section>
-
-<section>
-  <h2>5. 构建与测试</h2>
+  <h2>4. 自动化构建与发版闭环</h2>
   <div class="tbl-scroll">
   <table>
-    <colgroup><col style="width:24%"><col style="width:14%"><col style="width:62%"></colgroup>
-    <tr><th>构建目标</th><th>类型</th><th>说明</th></tr>
-    <tr><td><code>LinDesk</code></td><td>可执行文件</td><td>主程序，glob 收集 <code>src/</code> 下 cpp/h/qrc（排除旧 ListItem 与 subprocess），链接 Shell32、Psapi、Qt5 等</td></tr>
-    <tr><td><code>LinDeskUpdate</code></td><td>子工程</td><td>更新模块（<code>LinDeskUpdate/</code>），主程序依赖它</td></tr>
-    <tr><td><code>LinDeskSubprocess</code></td><td>可执行文件</td><td>CEF 子进程（仅 CEF 存在时构建）</td></tr>
-    <tr><td><code>Win11MenuIsland</code></td><td>可执行文件</td><td>Win11 右键菜单宿主，Visual Studio 生成器下通过 <code>include_external_msproject</code> 引入</td></tr>
-    <tr><td><code>LinDeskSystemInfoTests</code></td><td>测试可执行文件</td><td>SystemInfo 服务单元测试（GTest），注册为 CTest 用例</td></tr>
-    <tr><td><code>OCRModule</code></td><td>插件动态库</td><td>OCR 插件（<code>Plugins/OCRModule</code>，默认构建）</td></tr>
-    <tr><td><code>translations</code></td><td>自定义目标</td><td>ts → qm 编译并拷贝到输出目录</td></tr>
+    <colgroup><col style="width:28%"><col style="width:72%"></colgroup>
+    <tr><th>构建目标或脚本</th><th>职责说明</th></tr>
+    <tr><td><code>LinDesk</code></td><td>主程序可执行文件，链接底层系统动态库与核心业务逻辑</td></tr>
+    <tr><td><code>LinDeskSubprocess</code></td><td>Chromium 离屏渲染独立工作子进程</td></tr>
+    <tr><td><code>Win11MenuIsland</code></td><td>现代化上下文菜单宿主可执行程序</td></tr>
+    <tr><td><code>publish_release.py</code></td><td>统一发布脚本：自动化执行翻译编译、双架构 Release 编译、依赖拷贝、架构校验、Inno Setup 打包、哈希生成与版本上传</td></tr>
   </table>
   </div>
-  <p>构建流程：<code>vcpkg install --triplet x64-windows</code> → <code>cmake -B build</code> → 用 VS2022 打开 build 目录构建运行。Debug 配置显示控制台，Release 配置隐藏（<code>WIN32_EXECUTABLE</code>）。</p>
+  <p>日常编译推荐通过 CMake 配置工程后在 Visual Studio 中构建。前端修改必须在 <code>web/hub</code> 执行构建命令后将产物同步至资源输出目录。</p>
 </section>
 
 <footer class="doc-foot">
-  本文档依据 <code>src/</code> 源码结构与 <code>CMakeLists.txt</code> 整理，仅作模块介绍，不涉及代码修改。如模块划分或类职责有误，以源码为准。
-  相关文档：<a href="LinDesk_Docs_Index.html">文档中心</a> / <a href="LinDesk_Architecture_Guide.html">架构指南</a> / <a href="LinDesk_Todo.html">任务清单</a>
+  <span>LinDesk 文档中心 · 模块介绍与工程架构指南</span>
 </footer>
 
 </div>

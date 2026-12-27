@@ -1,14 +1,14 @@
 {
   "id": "lindesk.timer",
   "name": "Timer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "LinDesk",
-  "description": "Minimal countdown and Pomodoro focus timer with ring progress.",
+  "description": "极简浅色毛玻璃倒计时与专注计时器，支持环形进度、滚轮调时与快捷预设。",
   "main": "index.html",
   "entry": "index.html",
   "icon": "icon.png",
   "minWidth": 160,
-  "minHeight": 100,
+  "minHeight": 72,
   "width": 220,
   "height": 240,
   "type": "html",
@@ -16,29 +16,30 @@
   "resizable": true,
   "settingsSchema": [
     {
-      "key": "theme",
-      "type": "select",
-      "title": "主题模式",
-      "description": "切换深色或浅色外观",
-      "default": "dark",
-      "options": [
-        { "label": "暗夜深邃 (Dark)", "value": "dark" },
-        { "label": "极简浅色 (Light)", "value": "light" }
-      ]
-    },
-    {
       "key": "defaultDuration",
       "type": "select",
       "title": "默认计时时长",
-      "description": "初始化或重置时的计时分钟数",
+      "description": "初始化或重置时的默认倒计时分钟数",
       "default": 300,
       "options": [
         { "label": "1 分钟", "value": 60 },
         { "label": "3 分钟", "value": 180 },
-        { "label": "5 分钟 (默认)", "value": 300 },
+        { "label": "5 分钟", "value": 300 },
         { "label": "10 分钟", "value": 600 },
-        { "label": "25 分钟 (番茄钟)", "value": 1500 },
+        { "label": "15 分钟", "value": 900 },
+        { "label": "25 分钟", "value": 1500 },
         { "label": "60 分钟", "value": 3600 }
+      ]
+    },
+    {
+      "key": "soundEnabled",
+      "type": "select",
+      "title": "结束提示音",
+      "description": "倒计时归零时是否播放提示铃声",
+      "default": "on",
+      "options": [
+        { "label": "开启提示音", "value": "on" },
+        { "label": "静音模式", "value": "off" }
       ]
     }
   ]

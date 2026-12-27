@@ -7,6 +7,7 @@
 #include <QDebug>
 #include <iostream>
 #include <QApplication>
+#include <QPixmapCache>
 #include <QDir>
 #include <QFont>
 #include <QIcon>
@@ -133,6 +134,9 @@ int main(int argc, char *argv[])
     QApplication::setStyle("Fusion");
 
     const AppLaunchOptions launchOptions = AppLaunchOptions::fromArguments(QCoreApplication::arguments());
+
+    // Cap Qt global QPixmapCache to 16 MB (unit: KiB)
+    QPixmapCache::setCacheLimit(16 * 1024);
     
     // Set Windows 1:1 Desktop Standard font
     QFont defaultFont = AppFonts::uiFont(9);

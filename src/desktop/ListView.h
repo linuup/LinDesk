@@ -422,6 +422,7 @@ public:
 	void showSettings(LinBox* target = nullptr);
 	class SettingUI* settingsWindow() const { return m_settingsWindow.data(); }
 	void showTransientTip(const QString& message, int autoHideMs = 2500);
+	void showTransientTipNear(const QString& message, const QRect& anchorGlobalRect, int autoHideMs = 2600);
 	void showDebugPanel();
 	void* linWidgetManager();
 	void setShowLinWidgetBlockedCells(bool show);

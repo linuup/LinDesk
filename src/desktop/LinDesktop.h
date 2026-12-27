@@ -64,6 +64,7 @@ public:
     void loadBackImageSync();
 private:
     void loadBackImageInternal(bool sync);
+    void applyFittedWallpaper(const QString& path, qint64 mtime, qint64 fileSize, const QImage& fittedImage, qreal dpr);
 public:
     void applyLoadedWallpaper(const QString& path, const QImage& image);
     void applyFallbackWallpaper(const QString& path, const QString& reason);
@@ -73,8 +74,13 @@ public:
     void checkFirstLaunchPrompt();
     void initializeTrayIcon();
     void cleanupTrayIcon();
+    static LinDesktop* primaryInstance();
     static bool relaunchApplication();
     bool shouldMinimizeToTray() const;
+    bool shouldShowTrayIcon() const;
+    void setTrayIconEnabled(bool enabled);
+    void syncTrayIconVisibility();
+    void updateTrayMenuState();
     void restoreFromTray();
     void exitFromTray();
     void connectScreenSignals(QScreen* screen);
@@ -90,12 +96,18 @@ public:
     bool hasDesktopHostConflict() const { return m_hasDesktopHostConflict; }
     void handleDesktopHostWindowEvent(HWND hwnd, DWORD event);
 
+signals:
+    void trayIconPreferenceChanged(bool enabled);
+
 private:
     void startDesktopHostWindowMonitor();
     void stopDesktopHostWindowMonitor();
     void rescanDesktopHostChildren();
     void scheduleDesktopHostChildrenRescan();
     void scheduleLinWidgetLayerRecovery();
+    void evaluateDesktopLayerHealth();
+    bool checkDesktopLayerObscured(QString* reasonOut = nullptr) const;
+    void showDesktopLayerAnomalyPrompt(const QString& reason);
     void showDesktopHostConflictDialog(HWND conflictHwnd);
     void repairDesktopHostPresentation();
     void startSingleInstanceServer();
@@ -117,20 +129,36 @@ private:
     QPixmap m_prevScaledBackImagePixmap;
     QPixmap m_blurredWallpaperPixmap;
     float m_transitionOpacity = 1.0f;
-    int m_transitionDuration = 1000; // Default 500ms
+    int m_transitionDuration = 350;
     QPointer<QVariantAnimation> m_transitionAnimation;
     QPointer<QTimer> m_wallpaperLoadTimer;
     QString m_currentWallpaperPath;
+    qint64 m_currentWallpaperMtime = 0;
+    qint64 m_currentWallpaperSize = -1;
     QString m_pendingWallpaperPath;
     QString m_fallbackWallpaperPath;
     quint64 m_wallpaperLoadRequestId = 0;
+    quint64 m_blurWallpaperRequestId = 0;
     HANDLE m_singleInstanceMutex = nullptr;
     QPointer<QSystemTrayIcon> m_trayIcon;
     QPointer<QMenu> m_trayMenu;
     QPointer<QAction> m_showAction;
+    QPointer<QAction> m_newBoxAction;
+    QPointer<QAction> m_organizeAction;
+    QPointer<QAction> m_refreshAction;
+    QPointer<QAction> m_studioAction;
+    QPointer<QAction> m_settingsAction;
+    QPointer<QAction> m_hideTrayAction;
+    QPointer<QAction> m_restartAction;
     QPointer<QAction> m_exitAction;
+    QPointer<QTimer> m_layerHealthTimer;
     bool m_isQuittingFromTray = false;
     bool m_hasShownTrayHint = false;
+    bool m_trayEmergencyVisible = false;
+    bool m_hasDesktopLayerAnomaly = false;
+    bool m_layerAnomalyDialogShown = false;
+    int m_autoLayerHealAttempts = 0;
+    QString m_lastLayerAnomalyReason;
     
     QPointer<QPushButton> m_embedBtn;
     bool m_isEmbedded = false;

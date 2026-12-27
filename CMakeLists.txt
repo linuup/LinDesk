@@ -1,11 +1,14 @@
 # CMakeLists.txt for LinDesk
 cmake_minimum_required(VERSION 3.31)
 
+# 静默外部工具链旧策略语法的 CMake 废弃版本兼容警告
+set(CMAKE_WARN_DEPRECATED OFF CACHE BOOL "" FORCE)
+
 # ========== 版本定义，单一来源 ==========
 # 修改版本号只需要改这里
 set(LINDESK_VERSION_MAJOR 2)
-set(LINDESK_VERSION_MINOR 1)
-set(LINDESK_VERSION_PATCH 1)
+set(LINDESK_VERSION_MINOR 2)
+set(LINDESK_VERSION_PATCH 0)
 set(LINDESK_VERSION_TAG "Stable")  # 可选值：Alpha, Beta, RC, Stable
 set(LINDESK_VERSION "${LINDESK_VERSION_MAJOR}.${LINDESK_VERSION_MINOR}.${LINDESK_VERSION_PATCH}")
 # 生成完整版本字符串set(LINDESK_VERSION "${LINDESK_VERSION_MAJOR}.${LINDESK_VERSION_MINOR}.${LINDESK_VERSION_PATCH}")
@@ -246,6 +249,18 @@ if(EXISTS "${CEF_ROOT}/include/cef_app.h")
         "src/services/DpiScaleHelper.h"
         "src/services/SystemInfo/SystemInfoService.h"
         "src/services/SystemInfo/SystemInfoService.cpp"
+        "src/services/SystemInfo/detectors/CpuDetector.h"
+        "src/services/SystemInfo/detectors/CpuDetector.cpp"
+        "src/services/SystemInfo/detectors/GpuDetector.h"
+        "src/services/SystemInfo/detectors/GpuDetector.cpp"
+        "src/services/SystemInfo/detectors/MemoryDetector.h"
+        "src/services/SystemInfo/detectors/MemoryDetector.cpp"
+        "src/services/SystemInfo/detectors/NetworkDetector.h"
+        "src/services/SystemInfo/detectors/NetworkDetector.cpp"
+        "src/services/SystemInfo/detectors/DiskDetector.h"
+        "src/services/SystemInfo/detectors/DiskDetector.cpp"
+        "src/services/SystemInfo/detectors/SystemDetector.h"
+        "src/services/SystemInfo/detectors/SystemDetector.cpp"
     )
     list(FILTER LINWIDGET_RUNTIME_SOURCES EXCLUDE REGEX ".*/subprocess/.*")
 
@@ -400,6 +415,18 @@ add_executable(LinDeskSystemInfoTests
     tests/SystemInfoServiceTests.cpp
     src/services/SystemInfo/SystemInfoService.cpp
     src/services/SystemInfo/SystemInfoService.h
+    src/services/SystemInfo/detectors/CpuDetector.cpp
+    src/services/SystemInfo/detectors/CpuDetector.h
+    src/services/SystemInfo/detectors/GpuDetector.cpp
+    src/services/SystemInfo/detectors/GpuDetector.h
+    src/services/SystemInfo/detectors/MemoryDetector.cpp
+    src/services/SystemInfo/detectors/MemoryDetector.h
+    src/services/SystemInfo/detectors/NetworkDetector.cpp
+    src/services/SystemInfo/detectors/NetworkDetector.h
+    src/services/SystemInfo/detectors/DiskDetector.cpp
+    src/services/SystemInfo/detectors/DiskDetector.h
+    src/services/SystemInfo/detectors/SystemDetector.cpp
+    src/services/SystemInfo/detectors/SystemDetector.h
 )
 
 target_link_libraries(LinDeskSystemInfoTests
@@ -407,6 +434,7 @@ target_link_libraries(LinDeskSystemInfoTests
         Iphlpapi
         Dxgi
         Pdh
+        Psapi
         Qt5::Core
         GTest::gtest
         GTest::gtest_main

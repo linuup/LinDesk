@@ -15,7 +15,6 @@
 #include <wil/resource.h>
 #include <QtWinExtras/qwinfunctions.h>
 #include <SystemApi.h>
-#include <QFileIconProvider>
 #include <QContextMenuEvent>
 #include <QRect>
 #include "services/SysInfoUtil.h"
@@ -297,29 +296,9 @@ public:
 		m_iconSizeCached = tierSourceSize;
 		QIcon newIcon;
 
-		// 辅助 lambda：按档位获取系统 ImageList 图标
+		// 统一高清管线：系统图像列表按真实帧分辨率组装多尺寸图标
 		auto extractIconFromSysIndex = [tierSourceSize](int iIcon) -> QIcon {
-			static const GUID IID_IImageList_Local = { 0x46EB5926, 0x582E, 0x4017, { 0x9F, 0xDF, 0xE8, 0x99, 0x8D, 0xAA, 0x09, 0x50 } };
-			IImageList* imageList = nullptr;
-			// <=62 走 SHGetImageList(2) (SHIL_EXTRALARGE 48px 原生)
-			// >62 走 SHGetImageList(4) (SHIL_JUMBO 256px 临时中转)
-			const int imageListType = (tierSourceSize <= kIconTierSmallSourceSize) ? 2 : 4;
-			if (SUCCEEDED(SHGetImageList(imageListType, IID_IImageList_Local, (void**)&imageList))) {
-				HICON hIcon = nullptr;
-				if (SUCCEEDED(imageList->GetIcon(iIcon, ILD_TRANSPARENT, &hIcon))) {
-					QPixmap pix = QtWin::fromHICON(hIcon);
-					DestroyIcon(hIcon);
-					if (tierSourceSize == kIconTierMediumSourceSize && !pix.isNull()) {
-						if (pix.width() > 96 || pix.height() > 96) {
-							pix = pix.scaled(96, 96, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-						}
-					}
-					imageList->Release();
-					return QIcon(pix);
-				}
-				imageList->Release();
-			}
-			return QIcon();
+			return SysInfoUtil::IconFromSysImageIndex(iIcon, tierSourceSize);
 		};
 
 		if (m_type == ObjectType::SpecialFolder) {
@@ -333,14 +312,7 @@ public:
 
 			// 2. 兜底方案：如果高度方案失败，尝试常规路径提取
 			if (newIcon.isNull()) {
-				SHFILEINFO sfi = { 0 };
-				std::wstring wPath = QDir::toNativeSeparators(m_iconItem.path).toStdWString();
-				if (SHGetFileInfoW(wPath.c_str(), 0, &sfi, sizeof(sfi), SHGFI_ICON | SHGFI_LARGEICON)) {
-					if (sfi.hIcon) {
-						newIcon = QtWin::fromHICON(sfi.hIcon);
-						DestroyIcon(sfi.hIcon);
-					}
-				}
+				newIcon = SysInfoUtil::LoadBestFileIcon(m_iconItem.path, tierSourceSize);
 			}
 
 			// 3. 硬编码补丁仅作为最后的防线
@@ -385,20 +357,11 @@ public:
 
 		// 1. 特殊处理 .appref-ms 文件传统提取
 		if (fileSuffix == "appref-ms") {
-			SHFILEINFO sfi = { 0 };
-			std::wstring wPath = QDir::toNativeSeparators(m_iconItem.path).toStdWString();
-			if (SHGetFileInfoW(wPath.c_str(), 0, &sfi, sizeof(sfi), SHGFI_ICON | SHGFI_LARGEICON)) {
-				if (sfi.hIcon) {
-					newIcon = QtWin::fromHICON(sfi.hIcon);
-					DestroyIcon(sfi.hIcon);
-				}
-			}
+			newIcon = SysInfoUtil::LoadBestFileIcon(m_iconItem.path, tierSourceSize);
 		}
 
 		// 2. 常规提取（针对快捷方式目标实体文件、普通文件、普通文件夹）
 		if (newIcon.isNull()) {
-			QFileIconProvider icon_provider;
-
 			// 检查是否为文件夹，或快捷方式指向有效文件夹
 			QString resolvedDirPath;
 			if (!isShortcut && !m_fileInfo.isFile()) {
@@ -442,7 +405,7 @@ public:
 						newIcon = extractIconFromSysIndex(sfi.iIcon);
 					}
 					if (newIcon.isNull()) {
-						newIcon = icon_provider.icon(QFileInfo(resolvedDirPath));
+						newIcon = SysInfoUtil::LoadShellItemIcon(resolvedDirPath, tierSourceSize);
 					}
 					if (newIcon.isNull()) {
 						newIcon = SysInfoUtil::SysFileIconByDLL(4, tierSourceSize, "shell32.dll");
@@ -463,8 +426,6 @@ public:
 					const QString targetSuffix = targetData.suffix().toLower();
 					if (targetSuffix == "ico") {
 						newIcon = QIcon(targetPath);
-					} else if (targetSuffix == "msi" || targetSuffix == "msp") {
-						newIcon = SysInfoUtil::SysFileIconByDLL(1, 48, QStringLiteral("msiexec.exe"));
 					} else {
 						static const QSet<QString> s_imgExts = {
 							QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
@@ -485,28 +446,21 @@ public:
 							}
 						}
 					}
+					if (newIcon.isNull() && isShortcut) {
+						// 快捷方式自身的 IconLocation 优先，与资源管理器一致
+						newIcon = SysInfoUtil::LoadBestFileIcon(m_iconItem.path, tierSourceSize);
+					}
 					if (newIcon.isNull()) {
-						newIcon = icon_provider.icon(targetData);
+						newIcon = SysInfoUtil::LoadBestFileIcon(targetPath, tierSourceSize);
 					}
 				}
 				if (newIcon.isNull() && !isShortcut) {
 					if (fileSuffix == "ico") {
 						newIcon = QIcon(m_iconItem.path);
-						if (newIcon.isNull()) {
-							newIcon = icon_provider.icon(m_fileInfo);
-						}
-					} else if (fileSuffix == "msi" || fileSuffix == "msp") {
-						const QString extKey = QString("ext:%1|pure|%2").arg(fileSuffix).arg(tierSourceSize);
-						newIcon = IconCacheManager::instance().getIcon(extKey, [&]() {
-							return SysInfoUtil::SysFileIconByDLL(1, 48, QStringLiteral("msiexec.exe"));
-						});
-					} else if (!fileSuffix.isEmpty() && fileSuffix != "exe") {
-						const QString extKey = QString("ext:%1|base|%2").arg(fileSuffix).arg(tierSourceSize);
-						newIcon = IconCacheManager::instance().getIcon(extKey, [&]() {
-							return icon_provider.icon(m_fileInfo);
-						});
-					} else {
-						newIcon = icon_provider.icon(m_fileInfo);
+					}
+					if (newIcon.isNull()) {
+						// 所有扩展名统一走系统图像列表真实帧管线，不再按后缀分支
+						newIcon = SysInfoUtil::LoadBestFileIcon(m_iconItem.path, tierSourceSize);
 					}
 				}
 			}
@@ -521,15 +475,8 @@ public:
 				newIcon = extractIconFromSysIndex(sfi.iIcon);
 			}
 
-			// Attempt 2: Standard SHGetFileInfo LARGEICON
-			if (newIcon.isNull()) {
-				memset(&sfi, 0, sizeof(sfi));
-				if (SHGetFileInfoW(wPath.c_str(), 0, &sfi, sizeof(sfi), SHGFI_ICON | SHGFI_LARGEICON)) {
-					if (sfi.hIcon) {
-						newIcon = QtWin::fromHICON(sfi.hIcon);
-						DestroyIcon(sfi.hIcon);
-					}
-				}
+			if (newIcon.isNull() && !isShortcut) {
+				newIcon = SysInfoUtil::LoadShellItemIcon(m_iconItem.path, tierSourceSize);
 			}
 		}
 

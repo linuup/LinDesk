@@ -1,6 +1,12 @@
 #include "desktop/ListView_Internal.h"
 #include "ui/hub/WallpaperStudioWindow.h"
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <imm.h>
+#pragma comment(lib, "imm32.lib")
+#endif
+
 // ============================================================================
 // ListView LinWidgets Host Integration & Blocked Cells Overlay Implementation
 // ============================================================================
@@ -308,8 +314,43 @@ void ListView::initializeLinWidgets()
     ctx.onImeCursorRectChanged = [](int x, int y, int w, int h, void* userData) {
         auto* lv = static_cast<ListView*>(userData);
         if (lv) {
-            lv->m_imeCursorRect = (w > 0 && h > 0) ? QRect(x, y, w, h) : QRect();
-            lv->updateMicroFocus();
+            if (w > 0 && h > 0) {
+                lv->m_imeCursorRect = QRect(x, y, w, h);
+                lv->updateMicroFocus();
+#ifdef Q_OS_WIN
+                HWND hwnd = reinterpret_cast<HWND>(lv->winId());
+                if (hwnd && IsWindow(hwnd)) {
+                    HIMC himc = ImmGetContext(hwnd);
+                    if (himc) {
+                        CANDIDATEFORM candForm;
+                        candForm.dwIndex = 0;
+                        candForm.dwStyle = CFS_CANDIDATEPOS;
+                        candForm.ptCurrentPos.x = x;
+                        candForm.ptCurrentPos.y = y + h + 2;
+                        ImmSetCandidateWindow(himc, &candForm);
+
+                        COMPOSITIONFORM compForm;
+                        compForm.dwStyle = CFS_POINT;
+                        compForm.ptCurrentPos.x = x;
+                        compForm.ptCurrentPos.y = y;
+                        ImmSetCompositionWindow(himc, &compForm);
+
+                        ImmReleaseContext(hwnd, himc);
+                    }
+                    CreateCaret(hwnd, NULL, 1, qMax(h, 20));
+                    SetCaretPos(x, y);
+                }
+#endif
+            } else {
+                lv->m_imeCursorRect = QRect();
+                lv->updateMicroFocus();
+#ifdef Q_OS_WIN
+                HWND hwnd = reinterpret_cast<HWND>(lv->winId());
+                if (hwnd && IsWindow(hwnd)) {
+                    DestroyCaret();
+                }
+#endif
+            }
         }
     };
     ctx.onCanvasNeedsRepaint = [](void* userData) {

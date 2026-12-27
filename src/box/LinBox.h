@@ -122,6 +122,7 @@ signals:
 
 protected:
     void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -206,6 +207,11 @@ private:
     bool tryRefreshMappedFolderFromPlaceholderClick(const QPoint& boxPos);
     bool remapMappedFolderInteractively();
     void checkMappedFolderStateAndRefresh();
+    void updateMappedFolderTimerState();
+    class LinDesktop* resolveDesktop() const;
+    bool hasOverlappingSiblingWidgets() const;
+    void releaseOffscreenRenderCaches();
+    void updateVisualAppearance();
     void updateDpiMetrics();
     void handleBoxMouseEnter();
     void handleBoxMouseLeave();
@@ -265,6 +271,10 @@ private:
     class QTimer* m_mappedFolderStateTimer = nullptr;
     class QTimer* m_moveRefreshTimer = nullptr;
     QPixmap m_blurCache;
+    mutable QPointer<class LinDesktop> m_cachedDesktop;
+    quint64 m_blurGeneration = 0;
+    bool m_stylesInitialized = false;
+    bool m_mappedFolderCheckInFlight = false;
     bool m_isCapturingBackground = false;
     bool m_isRefreshingLayout = false;
     bool m_flashingForRefresh = false;

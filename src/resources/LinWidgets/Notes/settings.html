@@ -1,134 +1,145 @@
 <!doctype html>
-<html>
+<html lang="zh-CN">
 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>便签设置 - Notes Settings</title>
+  <title>便签设置</title>
   <style>
     :root {
       --bg: #f8fafc;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --primary: #0284c7;
-      --border: #e2e8f0;
       --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.1);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1422;
+        --card: #161d2f;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #253047;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.14);
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.14);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      padding: 1.5rem;
+      padding: 20px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       background: var(--bg);
       color: var(--text);
       font-size: 13px;
       -webkit-font-smoothing: antialiased;
-      transition: background-color 0.2s, color 0.2s;
     }
 
     .container {
-      max-width: 520px;
+      max-width: 640px;
       margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
     }
 
-    h2 {
-      margin: 0 0 1.2rem;
-      font-size: 16px;
-      font-weight: 600;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: .6rem;
-      letter-spacing: -0.01em;
-    }
-
-    .section {
+    .card {
       background: var(--card);
-      border-radius: 8px;
-      padding: 1.2rem;
-      margin-bottom: 1rem;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(0, 0, 0, .04);
       border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
     }
 
-    .section-title {
-      font-weight: 700;
-      margin-bottom: .8rem;
+    .card-header {
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-title {
+      margin: 0;
       font-size: 14px;
-      color: #1a202c;
+      font-weight: 600;
+      color: var(--text);
     }
 
-    .form-group {
-      margin-bottom: 1rem;
+    .card-desc {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--muted);
     }
 
-    .form-group:last-child {
-      margin-bottom: 0;
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
     }
 
-    label {
-      display: block;
-      margin-bottom: .4rem;
-      color: #4a5568;
-      font-weight: 500;
+    .row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
     }
 
-    select,
-    input[type="number"] {
-      width: 100%;
-      padding: .6rem;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      outline: none;
-      box-sizing: border-box;
+    .row:first-of-type {
+      padding-top: 2px;
+    }
+
+    .row-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .row-title {
       font-size: 13px;
-      background: #fff;
-      transition: border-color .2s;
+      font-weight: 500;
+      color: var(--text);
     }
 
-    select:focus,
-    input[type="number"]:focus {
-      border-color: var(--primary);
+    .row-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
     }
 
-    input[type="range"] {
-      -webkit-appearance: none;
-      width: 100%;
-      height: 6px;
-      border-radius: 3px;
-      background: var(--border);
-      outline: none;
-      margin: 10px 0;
-    }
-
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: var(--primary);
-      cursor: pointer;
-      transition: transform .1s;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, .15);
-    }
-
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.25);
+    .row-control {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
     .theme-picker {
       display: flex;
-      gap: .8rem;
-      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
 
     .theme-option {
-      width: 2.2rem;
-      height: 2.2rem;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
-      cursor: pointer;
       border: 2px solid transparent;
-      box-sizing: border-box;
-      transition: all .2s;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, .1);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
     }
 
     .theme-option:hover {
@@ -136,45 +147,59 @@
     }
 
     .theme-option.active {
-      border-color: #3182ce;
-      transform: scale(1.1);
-      box-shadow: 0 0 0 2px rgba(49, 130, 206, .4);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+      transform: scale(1.08);
     }
 
-    .theme-yellow {
-      background: linear-gradient(135deg, #fffcf0, #ffeeba);
+    .theme-yellow { background: linear-gradient(135deg, #fffcf0, #fbd38d); }
+    .theme-green { background: linear-gradient(135deg, #f0fff4, #9ae6b4); }
+    .theme-blue { background: linear-gradient(135deg, #ebf8ff, #90cdf4); }
+    .theme-pink { background: linear-gradient(135deg, #fff5f5, #feb2b2); }
+    .theme-white { background: linear-gradient(135deg, #ffffff, #e2e8f0); }
+    .theme-dark { background: linear-gradient(135deg, #4a5568, #1a202c); }
+
+    select {
+      min-width: 140px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
     }
 
-    .theme-green {
-      background: linear-gradient(135deg, #f0fff4, #c6f6d5);
+    select:focus {
+      border-color: var(--accent);
     }
 
-    .theme-blue {
-      background: linear-gradient(135deg, #ebf8ff, #bee3f8);
-    }
-
-    .theme-pink {
-      background: linear-gradient(135deg, #fff5f5, #fed7d7);
-    }
-
-    .theme-white {
-      background: linear-gradient(135deg, #ffffff, #edf2f7);
-    }
-
-    .theme-dark {
-      background: linear-gradient(135deg, #2d3748, #1a202c);
-    }
-
-    .switch-container {
+    .range-wrap {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 10px;
+      min-width: 170px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .range-val {
+      min-width: 40px;
+      text-align: right;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
     }
 
     .switch {
       position: relative;
       display: inline-block;
-      width: 44px;
+      width: 38px;
       height: 22px;
     }
 
@@ -186,1662 +211,435 @@
 
     .slider {
       position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 999px;
       cursor: pointer;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: #cbd5e0;
-      transition: .3s;
-      border-radius: 34px;
+      transition: background-color 0.18s ease;
     }
 
-    .slider:before {
-      position: absolute;
+    .slider::before {
       content: "";
-      height: 16px;
+      position: absolute;
       width: 16px;
+      height: 16px;
       left: 3px;
       bottom: 3px;
-      background: #fff;
-      transition: .3s;
+      background: #ffffff;
       border-radius: 50%;
+      transition: transform 0.18s ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
     }
 
-    input:checked+.slider {
-      background: var(--primary);
+    .switch input:checked + .slider {
+      background: var(--accent);
     }
 
-    input:checked+.slider:before {
-      transform: translateX(22px);
+    .switch input:checked + .slider::before {
+      transform: translateX(16px);
     }
 
-    .tip {
-      font-size: 12px;
-      color: #718096;
-      margin-top: .3rem;
-      line-height: 1.4;
-    }
-
-    /* Instance manager */
-    .inst-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: .8rem;
-    }
-
-    .inst-header .section-title {
-      margin-bottom: 0;
-    }
-
-    .btn-new {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: .35rem .85rem;
-      border-radius: 6px;
-      border: none;
-      background: var(--primary);
-      color: #5a4a10;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background .2s;
-      font-family: inherit;
-      white-space: nowrap;
-    }
-
-    .btn-new:hover {
-      background: #d4b030;
-    }
-
-    .btn-new:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-
-    .btn-new svg {
-      width: 14px;
-      height: 14px;
-      flex-shrink: 0;
-    }
-
-    .inst-list {
-      display: flex;
-      flex-direction: column;
-      gap: .5rem;
-    }
-
-    .inst-item {
-      display: flex;
-      align-items: center;
-      gap: .6rem;
-      padding: .55rem .7rem;
-      border-radius: 7px;
-      background: #f8f9fc;
-      border: 1px solid var(--border);
-    }
-
-    .inst-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #68d391;
-      flex-shrink: 0;
-      box-shadow: 0 0 0 2px rgba(104, 211, 145, .3);
-    }
-
-    .inst-dot.offline {
-      background: #a0aec0;
-      box-shadow: none;
-    }
-
-    .inst-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .inst-id {
-      font-size: 11px;
-      color: #a0aec0;
-      font-family: monospace;
-    }
-
-    .inst-geo {
-      font-size: 11px;
-      color: #718096;
-      margin-top: 1px;
-    }
-
-    .btn-act {
-      width: 26px;
-      height: 26px;
-      border-radius: 5px;
-      border: none;
-      background: transparent;
-      color: #a0aec0;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      transition: background .15s, color .15s;
-      padding: 0;
-      font-family: inherit;
-    }
-
-    .btn-act.close:hover {
-      background: rgba(237, 137, 54, .1);
-      color: #dd6b20;
-    }
-
-    .btn-act.remove:hover {
-      background: rgba(245, 101, 101, .1);
-      color: #e53e3e;
-    }
-
-    .btn-act svg {
-      width: 14px;
-      height: 14px;
-    }
-
-    .inst-empty {
-      text-align: center;
-      color: #a0aec0;
-      font-size: 13px;
-      padding: .8rem 0 .2rem;
-    }
-
-    .inst-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: .6rem;
-    }
-
-    .inst-limit {
-      font-size: 12px;
-      color: #e07000;
-    }
-
-    .btn-refresh {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 12px;
-      color: #a0aec0;
-      cursor: pointer;
-      border: none;
-      background: none;
-      padding: 0;
-      transition: color .15s;
-      font-family: inherit;
-    }
-
-    .btn-refresh:hover {
-      color: #4a5568;
-    }
-
-    .btn-refresh svg {
-      width: 12px;
-      height: 12px;
-    }
-
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    .spinning {
-      animation: spin .7s linear infinite;
-    }
-
-    /* Dashboard view */
-    .view-container {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .view-container.hidden {
-      display: none !important;
-    }
-
-    .dash-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 1.5rem;
-    }
-
-    .btn-icon {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--text);
-      padding: 5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 50%;
-      transition: background 0.2s, color 0.2s;
-      width: 36px;
-      height: 36px;
-      outline: none;
-    }
-
-    .btn-icon:hover {
-      background: rgba(0, 0, 0, 0.05);
-    }
-
-    .btn-icon svg {
-      width: 22px;
-      height: 22px;
-    }
-
-    .dash-title {
-      margin: 0 0 1rem 0;
-      font-size: 28px;
-      font-weight: 700;
-      color: #1a202c;
-      font-family: inherit;
-    }
-
-    .search-container {
-      position: relative;
-      margin-bottom: 1.5rem;
-    }
-
-    .search-container input {
-      width: 100%;
-      padding: 0.75rem 1rem 0.75rem 2.5rem;
+    .danger-btn {
+      padding: 6px 12px;
       border-radius: 8px;
-      border: 1px solid var(--border);
-      outline: none;
-      box-sizing: border-box;
-      font-size: 14px;
-      background: #edf2f7;
-      transition: border-color 0.2s, background 0.2s;
-    }
-
-    .search-container input:focus {
-      border-color: var(--primary);
-      background: #ffffff;
-    }
-
-    .search-icon {
-      position: absolute;
-      left: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 16px;
-      height: 16px;
-      color: #a0aec0;
-      pointer-events: none;
-    }
-
-    .notes-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 0.8rem;
-    }
-
-    /* Folded corner note card */
-    .note-card {
-      position: relative;
-      padding: 1.2rem;
-      border-radius: 8px;
-      margin-bottom: 0.2rem;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
-      transition: transform 0.2s, box-shadow 0.2s;
-      display: flex;
-      flex-direction: column;
+      border: 1px solid var(--danger);
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
-      border: 1px solid transparent;
+      transition: opacity 0.15s ease;
     }
 
-    .note-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
-    }
-
-    .note-card-content {
-      font-size: 14px;
-      color: #2c3e50;
-      white-space: pre-wrap;
-      word-break: break-all;
-      flex: 1;
-      margin-right: 1rem;
-      max-height: 4.5em;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      line-height: 1.5;
-      text-align: left;
-      transition: max-height 0.25s ease-out;
-    }
-
-    .note-card.expanded .note-card-content {
-      max-height: 50em;
-      -webkit-line-clamp: unset;
-      overflow: visible;
-    }
-
-    .note-card-time {
-      font-size: 11px;
-      color: #718096;
-      white-space: nowrap;
-      margin-top: 2px;
-      transition: opacity 0.2s;
-    }
-
-    .note-card-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 0.8rem;
-      width: 100%;
-      position: relative;
-      height: 16px;
-    }
-
-    .card-theme-picker {
-      display: flex;
-      gap: 6px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
-      position: absolute;
-      left: 0;
-      bottom: 0;
-    }
-
-    .note-card:hover .card-theme-picker {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .note-card:hover .note-card-time {
-      opacity: 0;
-    }
-
-    .card-theme-dot {
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      cursor: pointer;
-      border: 1px solid rgba(0, 0, 0, 0.15);
-      transition: transform 0.15s;
-    }
-
-    .card-theme-dot:hover {
-      transform: scale(1.3);
-    }
-
-    .card-theme-dot.theme-yellow {
-      background: #ecc94b;
-    }
-
-    .card-theme-dot.theme-green {
-      background: #48bb78;
-    }
-
-    .card-theme-dot.theme-blue {
-      background: #4299e1;
-    }
-
-    .card-theme-dot.theme-pink {
-      background: #ed64a6;
-    }
-
-    .card-theme-dot.theme-white {
-      background: #fff;
-      border-color: rgba(0, 0, 0, 0.25);
-    }
-
-    .card-theme-dot.theme-dark {
-      background: #2d3748;
-    }
-
-    /* Theme color adaptations for notes and body */
-    /* Theme color adaptations for body */
-    body.theme-yellow {
-      background: #ffffff;
-      color: #2c3e50;
-    }
-
-    body.theme-green {
-      background: #ffffff;
-      color: #2c3e50;
-    }
-
-    body.theme-blue {
-      background: #ffffff;
-      color: #2c3e50;
-    }
-
-    body.theme-pink {
-      background: #ffffff;
-      color: #2c3e50;
-    }
-
-    body.theme-white {
-      background: #ffffff;
-      color: #2c3e50;
-    }
-
-    body.theme-dark {
-      background: #1a202c !important;
-      color: #edf2f7 !important;
-    }
-
-    body.theme-dark .dash-title {
-      color: #edf2f7;
-    }
-
-    body.theme-dark .btn-icon {
-      color: #edf2f7;
-    }
-
-    body.theme-dark .btn-icon:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    body.theme-dark select,
-    body.theme-dark input {
-      background: #2d3748;
-      color: #edf2f7;
-      border-color: #4a5568;
-    }
-
-    body.theme-dark .section {
-      background: #2d3748;
-      border-color: #4a5568;
-      color: #edf2f7;
-    }
-
-    body.theme-dark .section-title {
-      color: #edf2f7;
-    }
-
-    body.theme-dark .form-group label {
-      color: #a0aec0;
-    }
-
-    body.theme-dark .inst-item {
-      background: #1a202c;
-      border-color: #4a5568;
-    }
-
-    body.theme-dark .tip {
-      color: #a0aec0;
-    }
-
-    body.theme-dark .btn-refresh {
-      color: #a0aec0;
-    }
-
-    body.theme-dark .btn-refresh:hover {
-      color: #edf2f7;
-    }
-
-    /* Note Card Themes (Minimalist style) */
-    .note-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-    }
-
-    .note-card .note-card-content {
-      color: #2d3748;
-    }
-
-    .note-card .note-card-time {
-      color: #718096;
-    }
-
-    body.theme-dark .note-card {
-      background: #1e293b;
-      border-color: #334155;
-    }
-
-    body.theme-dark .note-card .note-card-content {
-      color: #edf2f7;
-    }
-
-    body.theme-dark .note-card .note-card-time {
-      color: #a0aec0;
-    }
-
-    .note-card.theme-yellow {
-      border-left: 4px solid #ecc94b;
-    }
-
-    .note-card.theme-yellow::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 0;
-      height: 0;
-      border-style: solid;
-      border-width: 0 0 14px 14px;
-      border-color: transparent transparent #ecc94b transparent;
-      border-bottom-right-radius: 8px;
-    }
-
-    .note-card.theme-green {
-      border-left: 4px solid #48bb78;
-    }
-
-    .note-card.theme-green::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 0;
-      height: 0;
-      border-style: solid;
-      border-width: 0 0 14px 14px;
-      border-color: transparent transparent #48bb78 transparent;
-      border-bottom-right-radius: 8px;
-    }
-
-    .note-card.theme-blue {
-      border-left: 4px solid #4299e1;
-    }
-
-    .note-card.theme-blue::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 0;
-      height: 0;
-      border-style: solid;
-      border-width: 0 0 14px 14px;
-      border-color: transparent transparent #4299e1 transparent;
-      border-bottom-right-radius: 8px;
-    }
-
-    .note-card.theme-pink {
-      border-left: 4px solid #ed64a6;
-    }
-
-    .note-card.theme-pink::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 0;
-      height: 0;
-      border-style: solid;
-      border-width: 0 0 14px 14px;
-      border-color: transparent transparent #ed64a6 transparent;
-      border-bottom-right-radius: 8px;
-    }
-
-    .note-card.theme-white {
-      border-left: 4px solid #cbd5e1;
-    }
-
-    .note-card.theme-white::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 0;
-      height: 0;
-      border-style: solid;
-      border-width: 0 0 14px 14px;
-      border-color: transparent transparent #cbd5e1 transparent;
-      border-bottom-right-radius: 8px;
-    }
-
-    .note-card.theme-dark {
-      border-left: 4px solid #475569;
-    }
-
-    .note-card.theme-dark::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 0;
-      height: 0;
-      border-style: solid;
-      border-width: 0 0 14px 14px;
-      border-color: transparent transparent #475569 transparent;
-      border-bottom-right-radius: 8px;
-    }
-
-    .note-card .btn-delete {
-      position: absolute;
-      top: 50%;
-      right: 15px;
-      transform: translateY(-50%) scale(0.8);
-      opacity: 0;
-      transition: opacity 0.2s, transform 0.2s;
-      background: rgba(245, 101, 101, 0.1);
-      color: #e53e3e;
-      border: none;
-      border-radius: 50%;
-      width: 32px;
-      height: 32px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .note-card:hover .btn-delete {
-      opacity: 1;
-      transform: translateY(-50%) scale(1);
-    }
-
-    .note-card:hover .note-card-time {
-      opacity: 0;
-    }
-
-    .note-card .btn-delete svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    /* Custom Context Menu */
-    .context-menu {
-      position: fixed;
-      z-index: 10000;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 4px 0;
-      min-width: 120px;
-      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-      animation: menuFadeIn 0.12s ease-out;
-    }
-
-    @keyframes menuFadeIn {
-      from {
-        opacity: 0;
-        transform: scale(0.96);
-      }
-
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-
-    .context-menu-item {
-      padding: 8px 16px;
-      font-size: 13px;
-      color: var(--text);
-      cursor: pointer;
-      transition: background 0.15s, color 0.15s;
-      text-align: left;
-    }
-
-    .context-menu-item:hover {
-      background: #f7fafc;
-    }
-
-    body.theme-dark .context-menu-item:hover {
-      background: #4a5568;
-    }
-
-    .context-menu-item.delete {
-      color: #e53e3e;
-    }
-
-    .context-menu-item.delete:hover {
-      background: #fff5f5;
-    }
-
-    body.theme-dark .context-menu-item.delete:hover {
-      background: rgba(229, 62, 62, 0.15);
-    }
-
-    /* Expanded card styles */
-    .note-card.expanded {
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    }
-
-    .note-card.expanded .note-card-content {
-      display: block;
-      max-height: none;
-      -webkit-line-clamp: unset;
-    }
-
-    /* Hidden instance card */
-    .note-card.hidden-note {
-      opacity: 0.55;
-      border-style: dashed !important;
-      filter: grayscale(30%);
-      transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s, filter 0.2s;
-    }
-
-    .note-card.hidden-note:hover {
+    .danger-btn:hover {
       opacity: 0.85;
-      filter: grayscale(0%);
     }
 
-    .hidden-badge {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      background: rgba(113, 128, 150, 0.13);
-      border: 1px solid rgba(113, 128, 150, 0.28);
-      border-radius: 20px;
-      padding: 2px 7px 2px 5px;
-      font-size: 10px;
-      font-weight: 600;
-      color: #718096;
+    .history-fields.disabled {
+      opacity: 0.45;
       pointer-events: none;
-      user-select: none;
-      white-space: nowrap;
-      z-index: 2;
     }
 
-    .hidden-badge svg {
-      width: 11px;
-      height: 11px;
-      flex-shrink: 0;
-      opacity: 0.75;
-    }
-
-    body.theme-dark .hidden-badge {
-      background: rgba(255, 255, 255, 0.07);
-      border-color: rgba(255, 255, 255, 0.15);
-      color: #a0aec0;
-    }
-
-    /* Instance status badge (settings list) */
-    .inst-status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 8px;
-      border-radius: 20px;
-      font-size: 11px;
-      font-weight: 600;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .inst-status-badge.running {
-      background: rgba(72, 187, 120, 0.12);
-      color: #276749;
-      border: 1px solid rgba(72, 187, 120, 0.3);
-    }
-
-    .inst-status-badge.hidden {
-      background: rgba(113, 128, 150, 0.10);
-      color: #4a5568;
-      border: 1px solid rgba(113, 128, 150, 0.25);
-    }
-
-    .inst-status-badge.stopped {
-      background: rgba(203, 213, 224, 0.25);
-      color: #718096;
-      border: 1px solid rgba(203, 213, 224, 0.5);
-    }
-
-    .inst-status-badge .badge-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    .inst-status-badge.running .badge-dot {
-      background: #48bb78;
-    }
-
-    .inst-status-badge.hidden .badge-dot {
-      background: #a0aec0;
-    }
-
-    .inst-status-badge.stopped .badge-dot {
-      background: #cbd5e0;
-    }
-
-    body.theme-dark .inst-status-badge.running {
-      background: rgba(72, 187, 120, 0.15);
-      color: #9ae6b4;
-      border-color: rgba(72, 187, 120, 0.3);
-    }
-
-    body.theme-dark .inst-status-badge.hidden,
-    body.theme-dark .inst-status-badge.stopped {
-      background: rgba(255, 255, 255, 0.05);
-      color: #a0aec0;
-      border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .settings-header-container {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 1.5rem;
-      border-bottom: 2px solid var(--primary);
-      padding-bottom: .5rem;
-    }
-
-    /* Custom Confirm Overlay Dialog in settings */
-    .confirm-overlay {
+    .status-toast {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.4);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      opacity: 1;
-      visibility: visible;
-      transition: opacity 0.2s, visibility 0.2s;
-    }
-
-    .confirm-overlay.hidden {
+      right: 20px;
+      bottom: 16px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
       opacity: 0;
-      visibility: hidden;
+      transform: translateY(6px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
       pointer-events: none;
     }
 
-    .confirm-box {
-      background: var(--card);
-      border-radius: 12px;
-      padding: 1.5rem;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-      border: 1px solid var(--border);
-      width: 85%;
-      max-width: 320px;
-      text-align: center;
-      transform: scale(1);
-      transition: transform 0.2s;
-    }
-
-    .confirm-overlay.hidden .confirm-box {
-      transform: scale(0.9);
-    }
-
-    .confirm-message {
-      font-size: 15px;
-      font-weight: 600;
-      margin: 0 0 1.2rem 0;
-      color: var(--text);
-    }
-
-    .confirm-actions {
-      display: flex;
-      gap: 0.8rem;
-      justify-content: center;
-    }
-
-    .confirm-btn {
-      padding: 0.5rem 1.2rem;
-      font-size: 13px;
-      font-weight: 600;
-      border-radius: 6px;
-      border: none;
-      cursor: pointer;
-      transition: background 0.2s, transform 0.1s;
-    }
-
-    .confirm-btn:active {
-      transform: scale(0.97);
-    }
-
-    .btn-secondary {
-      background: var(--border);
-      color: var(--text);
-    }
-
-    .btn-secondary:hover {
-      background: #cbd5e0;
-    }
-
-    .btn-primary {
-      background: #e53e3e;
-      color: #ffffff;
-    }
-
-    .btn-primary:hover {
-      background: #c53030;
-    }
-
-    body.theme-dark .confirm-box {
-      background: #2d3748;
-      border-color: #4a5568;
-    }
-
-    body.theme-dark .confirm-message {
-      color: #edf2f7;
-    }
-
-    body.theme-dark .confirm-btn.btn-secondary {
-      background: #4a5568;
-      color: #edf2f7;
-    }
-
-    body.theme-dark .confirm-btn.btn-secondary:hover {
-      background: #718096;
+    .status-toast.show {
+      opacity: 1;
+      transform: translateY(0);
     }
   </style>
 </head>
 
 <body>
   <div class="container">
-    <!-- Dashboard View -->
-    <div id="dashboardView" class="view-container">
-      <div class="dash-header">
-        <button class="btn-icon" id="btnNewDash" title="新建便签">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-            stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-        </button>
-        <button class="btn-icon" id="btnGoToSettings" title="设置">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3" />
-            <path
-              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-        </button>
-      </div>
-
-      <h1 class="dash-title">Sticky Notes</h1>
-
-      <div class="search-container">
-        <input type="text" id="searchBar" placeholder="Search...">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-      </div>
-
-      <div id="notesGrid" class="notes-grid">
-        <div class="inst-empty">加载中…</div>
-      </div>
-    </div>
-
-    <!-- Settings View -->
-    <div id="settingsView" class="view-container hidden">
-      <div class="settings-header-container">
-        <button class="btn-icon" id="btnBackToDash" title="返回主页">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-            stroke-linejoin="round">
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>
-        </button>
-        <h2 style="margin: 0; border: none; padding: 0;">便签设置 (Notes Settings)</h2>
-      </div>
-
-      <!-- Instance Manager -->
-      <div class="section">
-        <div class="inst-header">
-          <div class="section-title">实例管理 (Instance Manager)</div>
-          <button class="btn-new" id="btnNew">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-              stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            新建便签
-          </button>
-        </div>
-        <div id="instList" class="inst-list">
-          <div class="inst-empty">加载中…</div>
-        </div>
-        <div class="inst-footer">
-          <span id="limitTip" class="inst-limit" style="display:none">⚠ 已达上限（3个）</span>
-          <button class="btn-refresh" id="btnRefresh">
-            <svg id="refreshIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 4 23 10 17 10" />
-              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-            </svg>
-            刷新
-          </button>
+    <!-- 外观与编辑偏好 -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">外观与编辑偏好</h2>
+          <p class="card-desc">控制新建便签的默认样式与桌面交互行为，已有便签可直接在卡片顶栏单独换色</p>
         </div>
       </div>
 
-      <!-- Theme -->
-      <div class="section">
-        <div class="section-title">便签主题色 (Theme Color)</div>
-        <div class="theme-picker" id="themePicker">
-          <div class="theme-option theme-yellow" data-theme="yellow" title="暖心黄"></div>
-          <div class="theme-option theme-green" data-theme="green" title="薄荷绿"></div>
-          <div class="theme-option theme-blue" data-theme="blue" title="天空蓝"></div>
-          <div class="theme-option theme-pink" data-theme="pink" title="樱花粉"></div>
-          <div class="theme-option theme-white" data-theme="white" title="经典白"></div>
-          <div class="theme-option theme-dark" data-theme="dark" title="深邃灰"></div>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">新建便签默认主题色</div>
+          <div class="row-sub">仅作用于后续新建的便签页</div>
         </div>
-      </div>
-
-      <!-- Font size -->
-      <div class="section">
-        <div class="section-title">排版与字号 (Typography)</div>
-        <div class="form-group">
-          <label for="fontSize">默认字体大小 (px)</label>
-          <input type="number" id="fontSize" min="10" max="60" value="15">
-        </div>
-      </div>
-
-      <!-- Opacity -->
-      <div class="section">
-        <div class="section-title">不透明度设置 (Opacity)</div>
-        <div class="form-group">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem">
-            <label for="opacity" style="margin-bottom:0">不透明度</label>
-            <span id="opacityVal" style="font-weight:600;color:var(--primary)">100%</span>
+        <div class="row-control">
+          <div class="theme-picker" id="themePicker">
+            <button type="button" class="theme-option theme-yellow" data-theme="yellow" title="淡黄"></button>
+            <button type="button" class="theme-option theme-green" data-theme="green" title="青绿"></button>
+            <button type="button" class="theme-option theme-blue" data-theme="blue" title="晴蓝"></button>
+            <button type="button" class="theme-option theme-pink" data-theme="pink" title="柔粉"></button>
+            <button type="button" class="theme-option theme-white" data-theme="white" title="纯白"></button>
+            <button type="button" class="theme-option theme-dark" data-theme="dark" title="深灰"></button>
           </div>
-          <input type="range" id="opacity" min="0" max="100" value="100">
         </div>
       </div>
 
-      <!-- Zoom key -->
-      <div class="section">
-        <div class="section-title">交互与快捷键 (Interaction)</div>
-        <div class="form-group">
-          <label for="zoomKey">滚轮缩放字体修饰键</label>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">默认正文字号</div>
+          <div class="row-sub">桌面端亦可通过修饰键配合滚轮单独微调每页字号</div>
+        </div>
+        <div class="row-control range-wrap">
+          <input id="defaultFontSize" type="range" min="12" max="28" step="1" value="15">
+          <span id="defaultFontSizeVal" class="range-val">15px</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">背景不透明度</div>
+          <div class="row-sub">调节便签底色透光度，文字始终保持清晰</div>
+        </div>
+        <div class="row-control range-wrap">
+          <input id="opacityRange" type="range" min="30" max="100" step="1" value="100">
+          <span id="opacityVal" class="range-val">100%</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">滚轮缩放字号修饰键</div>
+          <div class="row-sub">按住对应按键并滚动鼠标滚轮可即时缩放当前页字号</div>
+        </div>
+        <div class="row-control">
           <select id="zoomKey">
-            <option value="all">任意修饰键 (Ctrl/Alt/Shift)</option>
-            <option value="ctrl">Ctrl</option>
-            <option value="alt">Alt</option>
-            <option value="shift">Shift</option>
-            <option value="none">禁用</option>
+            <option value="all">Ctrl / Alt / Shift 均可</option>
+            <option value="ctrl">仅 Ctrl</option>
+            <option value="alt">仅 Alt</option>
+            <option value="shift">仅 Shift</option>
+            <option value="none">禁用滚轮缩放</option>
           </select>
         </div>
       </div>
 
-      <!-- Show clear button -->
-      <div class="section">
-        <div class="switch-container">
-          <div>
-            <div class="section-title" style="margin-bottom:.2rem">显示清空便签按钮</div>
-            <div class="tip">控制便签右上角垃圾桶图标是否显示（对所有便签实例生效）</div>
-          </div>
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">纯文本粘贴过滤</div>
+          <div class="row-sub">从网页或文档复制文字粘贴时自动剥离多余背景与字体样式</div>
+        </div>
+        <div class="row-control">
           <label class="switch">
-            <input type="checkbox" id="showClearBtn" checked>
+            <input id="plainTextPaste" type="checkbox" checked>
             <span class="slider"></span>
           </label>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <!-- Custom Confirm Overlay Modal -->
-  <div id="confirmOverlay" class="confirm-overlay hidden">
-    <div class="confirm-box">
-      <p class="confirm-message">确定要删除此便签实例吗？</p>
-      <div class="confirm-actions">
-        <button id="confirmOverlayCancel" class="confirm-btn btn-secondary">取消</button>
-        <button id="confirmOverlayYes" class="confirm-btn btn-primary">删除</button>
+    <!-- 历史记录策略 -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">历史记录策略</h2>
+          <p class="card-desc">编辑停顿或删除便签页前自动保留快照，可在桌面便签顶栏一键找回</p>
+        </div>
+        <label class="switch" title="开启或关闭历史记录">
+          <input id="historyEnabled" type="checkbox" checked>
+          <span class="slider"></span>
+        </label>
       </div>
-    </div>
-  </div>
 
-  <script>
-    // ── Settings ──────────────────────────────────────────────────────────────────
-    const currentInstanceId = window.desktop && desktop.instanceId ? desktop.instanceId : 'default';
+      <div id="historyFields" class="history-fields">
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title">历史记录存储时间</div>
+            <div class="row-sub">超出保存期限的历史快照将自动清理释放空间</div>
+          </div>
+          <div class="row-control">
+            <select id="historyRetentionDays">
+              <option value="1">1 天</option>
+              <option value="7">7 天</option>
+              <option value="30">30 天</option>
+              <option value="90">90 天</option>
+              <option value="0">永久保留</option>
+            </select>
+          </div>
+        </div>
 
-    const globalTheme = localStorage.getItem('lin_sticky_notes_theme') || 'yellow';
-    const savedTheme = localStorage.getItem(`lin_sticky_notes_instance_${currentInstanceId}_theme`) || globalTheme;
-    const savedSize = parseInt(localStorage.getItem(`lin_sticky_notes_instance_${currentInstanceId}_fontsize`) || localStorage.getItem('lin_sticky_notes_fontsize')) || 15;
-    const savedOp = localStorage.getItem('lin_sticky_notes_opacity') || '100';
-    const savedZoom = localStorage.getItem('lin_sticky_notes_zoom_key') || 'all';
-    const savedShowClearBtn = localStorage.getItem('lin_sticky_notes_show_clear_btn') !== 'false';
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title">最大保留条数</div>
+            <div class="row-sub">达到上限后按时间优先淘汰最早的历史快照</div>
+          </div>
+          <div class="row-control">
+            <select id="historyMaxEntries">
+              <option value="20">20 条</option>
+              <option value="50">50 条</option>
+              <option value="100">100 条</option>
+              <option value="200">200 条</option>
+            </select>
+          </div>
+        </div>
 
-    // Apply initial settings page theme class to body (only dark mode affects settings page theme)
-    document.body.className = globalTheme === 'dark' ? 'theme-dark' : '';
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title">自动快照最小间隔</div>
+            <div class="row-sub">连续编辑同一页时，避免高频产生重复快照</div>
+          </div>
+          <div class="row-control">
+            <select id="historySnapshotIntervalMin">
+              <option value="1">1 分钟</option>
+              <option value="5">5 分钟</option>
+              <option value="15">15 分钟</option>
+              <option value="30">30 分钟</option>
+            </select>
+          </div>
+        </div>
 
-    document.querySelector(`.theme-option[data-theme="${savedTheme}"]`)?.classList.add('active');
-    document.getElementById('fontSize').value = savedSize;
-    document.getElementById('opacity').value = savedOp;
-    document.getElementById('opacityVal').textContent = savedOp + '%';
-    document.getElementById('zoomKey').value = savedZoom;
-    document.getElementById('showClearBtn').checked = savedShowClearBtn;
-
-    function notifyAppearanceChange() {
-      try {
-        if (window.chrome && chrome.webview && typeof chrome.webview.postMessage === 'function') {
-          chrome.webview.postMessage({ type: 'linwidget_settings_changed_request' });
-        }
-      } catch (_) { }
-    }
-
-    document.getElementById('themePicker').addEventListener('click', e => {
-      const opt = e.target.closest('.theme-option');
-      if (!opt) return;
-      document.querySelectorAll('.theme-option').forEach(el => el.classList.remove('active'));
-      opt.classList.add('active');
-
-      const instId = window.desktop && desktop.instanceId ? desktop.instanceId : 'default';
-      if (instId === 'default') {
-        localStorage.setItem('lin_sticky_notes_theme', opt.dataset.theme);
-        document.body.className = opt.dataset.theme === 'dark' ? 'theme-dark' : '';
-      } else {
-        localStorage.setItem(`lin_sticky_notes_instance_${instId}_theme`, opt.dataset.theme);
-      }
-      loadInstances();
-      notifyAppearanceChange();
-    });
-    document.getElementById('fontSize').addEventListener('input', () => {
-      let v = parseInt(document.getElementById('fontSize').value);
-      if (isNaN(v)) return;
-      v = Math.max(10, Math.min(60, v));
-
-      const instId = window.desktop && desktop.instanceId ? desktop.instanceId : 'default';
-      if (instId === 'default') {
-        localStorage.setItem('lin_sticky_notes_fontsize', v + 'px');
-      } else {
-        localStorage.setItem(`lin_sticky_notes_instance_${instId}_fontsize`, v + 'px');
-      }
-      loadInstances();
-      notifyAppearanceChange();
-    });
-    document.getElementById('opacity').addEventListener('input', () => {
-      const v = document.getElementById('opacity').value;
-      document.getElementById('opacityVal').textContent = v + '%';
-      localStorage.setItem('lin_sticky_notes_opacity', v);
-      notifyAppearanceChange();
-    });
-    document.getElementById('zoomKey').addEventListener('change', () => {
-      localStorage.setItem('lin_sticky_notes_zoom_key', document.getElementById('zoomKey').value);
-      notifyAppearanceChange();
-    });
-    document.getElementById('showClearBtn').addEventListener('change', function () {
-      localStorage.setItem('lin_sticky_notes_show_clear_btn', this.checked ? 'true' : 'false');
-      notifyAppearanceChange();
-    });
-
-    // ── View Switching & Dashboard controls ───────────────────────────────────────
-    document.getElementById('btnGoToSettings').addEventListener('click', () => {
-      document.getElementById('dashboardView').classList.add('hidden');
-      document.getElementById('settingsView').classList.remove('hidden');
-    });
-
-    document.getElementById('btnBackToDash').addEventListener('click', () => {
-      document.getElementById('settingsView').classList.add('hidden');
-      document.getElementById('dashboardView').classList.remove('hidden');
-    });
-
-    document.getElementById('btnNewDash').addEventListener('click', async () => {
-      btnNew.click();
-    });
-
-    document.getElementById('searchBar').addEventListener('input', () => {
-      renderNotesGrid(currentInstances);
-    });
-
-    // Custom confirm overlay logic
-    let onConfirmCallback = null;
-    function showConfirmOverlay(message, onConfirm) {
-      const overlay = document.getElementById('confirmOverlay');
-      overlay.querySelector('.confirm-message').textContent = message;
-      overlay.classList.remove('hidden');
-      onConfirmCallback = onConfirm;
-    }
-    document.getElementById('confirmOverlayCancel').addEventListener('click', () => {
-      document.getElementById('confirmOverlay').classList.add('hidden');
-      onConfirmCallback = null;
-    });
-    document.getElementById('confirmOverlayYes').addEventListener('click', () => {
-      document.getElementById('confirmOverlay').classList.add('hidden');
-      if (onConfirmCallback) {
-        onConfirmCallback();
-        onConfirmCallback = null;
-      }
-    });
-
-    // ── Instance Manager (desktop.instances.list / close / remove / create) ───────
-    const instList = document.getElementById('instList');
-    const notesGrid = document.getElementById('notesGrid');
-    const limitTip = document.getElementById('limitTip');
-    const btnNew = document.getElementById('btnNew');
-    const btnRefresh = document.getElementById('btnRefresh');
-    const refreshIcon = document.getElementById('refreshIcon');
-    const MAX = 5; //Instance count limit
-    let currentInstances = [];
-
-    function esc(s) {
-      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function withTimeout(promise, ms, label) {
-      const t = new Promise((_, rej) =>
-        setTimeout(() => rej(new Error(`${label} 超时（${ms / 1000}s）`)), ms));
-      return Promise.race([promise, t]);
-    }
-
-    function formatTime(createdAt) {
-      if (!createdAt) return '';
-      const date = new Date(createdAt);
-      if (isNaN(date.getTime())) {
-        // If it is a string format of QDateTime or not a number, return as is or parse nicely
-        return String(createdAt);
-      }
-      let hours = date.getHours();
-      const minutes = String(date.getMinutes()).padStart(2, '0');
-      const ampm = hours >= 12 ? 'PM' : 'AM';
-      hours = hours % 12;
-      hours = hours ? hours : 12;
-      return `${hours}:${minutes} ${ampm}`;
-    }
-
-    function renderNotesGrid(list) {
-      const filterKeyword = document.getElementById('searchBar').value.toLowerCase().trim();
-
-      const filtered = list.filter(item => {
-        const content = localStorage.getItem('lin_sticky_notes_instance_' + item.instanceId + '_content') || 'Take a note...';
-        return content.toLowerCase().includes(filterKeyword);
-      });
-
-      if (list.length === 0) {
-        notesGrid.innerHTML = '<div class="inst-empty">暂无便签，点击左上角加号创建</div>';
-        return;
-      }
-
-      if (filtered.length === 0) {
-        notesGrid.innerHTML = '<div class="inst-empty">未找到匹配的便签</div>';
-        return;
-      }
-
-      notesGrid.innerHTML = '';
-      for (const item of filtered) {
-        const rawContent = localStorage.getItem('lin_sticky_notes_instance_' + item.instanceId + '_content') || '';
-        const cardTheme = localStorage.getItem('lin_sticky_notes_instance_' + item.instanceId + '_theme') || localStorage.getItem('lin_sticky_notes_theme') || 'yellow';
-        const cardFontSize = parseInt(localStorage.getItem('lin_sticky_notes_instance_' + item.instanceId + '_fontsize') || localStorage.getItem('lin_sticky_notes_fontsize')) || 15;
-
-        // Parse HTML to extract text and image counts
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(rawContent, 'text/html');
-        const plainText = doc.body.textContent || doc.body.innerText || '';
-        const hasImages = doc.body.getElementsByTagName('img').length > 0;
-
-        let previewText = 'Take a note...';
-        if (plainText.trim()) {
-          previewText = plainText.trim() + (hasImages ? ' [图片]' : '');
-        } else if (hasImages) {
-          previewText = '[图片]';
-        }
-
-        const isHidden = item.visible === false || !item.running;
-        const card = document.createElement('div');
-        card.dataset.id = item.instanceId;
-        card.className = 'note-card theme-' + cardTheme + (isHidden ? ' hidden-note' : '');
-        card.innerHTML = `
-      ${isHidden ? `<div class="hidden-badge" title="该便签当前未在桌面显示">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-        未显示
-      </div>` : ''}
-      <div class="note-card-content" style="font-size: ${cardFontSize}px">${esc(previewText)}</div>
-      <div class="note-card-footer">
-        <div class="note-card-time">${formatTime(item.createdAt || Date.now())}</div>
-        <div class="card-theme-picker">
-          <div class="card-theme-dot theme-yellow" data-theme="yellow" title="暖心黄"></div>
-          <div class="card-theme-dot theme-green" data-theme="green" title="薄荷绿"></div>
-          <div class="card-theme-dot theme-blue" data-theme="blue" title="天空蓝"></div>
-          <div class="card-theme-dot theme-pink" data-theme="pink" title="樱花粉"></div>
-          <div class="card-theme-dot theme-white" data-theme="white" title="经典白"></div>
-          <div class="card-theme-dot theme-dark" data-theme="dark" title="深邃灰"></div>
-          <div style="width: 1px; height: 12px; background: rgba(0,0,0,0.15); margin: 0 4px;"></div>
-          <div class="card-font-size-adjuster" style="display: flex; align-items: center; gap: 4px; color: inherit;">
-            <button class="btn-font-dec" data-id="${esc(item.instanceId)}" title="减小字号" style="background: none; border: none; cursor: pointer; padding: 0 4px; font-weight: bold; font-size: 11px; color: inherit; display: flex; align-items: center; justify-content: center; outline: none;">A-</button>
-            <span class="card-font-size-val" style="font-size: 10px; font-weight: 600; min-width: 24px; text-align: center; color: inherit;">${cardFontSize}px</span>
-            <button class="btn-font-inc" data-id="${esc(item.instanceId)}" title="增大字号" style="background: none; border: none; cursor: pointer; padding: 0 4px; font-weight: bold; font-size: 11px; color: inherit; display: flex; align-items: center; justify-content: center; outline: none;">A+</button>
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title">清理已保存的历史快照</div>
+            <div class="row-sub">不影响当前正在使用的便签页正文内容</div>
+          </div>
+          <div class="row-control">
+            <button id="clearHistoryBtn" type="button" class="danger-btn">清空全部历史</button>
           </div>
         </div>
       </div>
-      <button class="btn-delete" data-id="${esc(item.instanceId)}" title="删除此便签">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-      </button>
-    `;
+    </section>
+  </div>
 
-        card.querySelectorAll('.card-theme-dot').forEach(dot => {
-          dot.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const theme = e.currentTarget.dataset.theme;
-            localStorage.setItem(`lin_sticky_notes_instance_${item.instanceId}_theme`, theme);
-            card.className = 'note-card theme-' + theme;
+  <div id="statusToast" class="status-toast">已保存并生效</div>
 
-            if (item.instanceId === currentInstanceId) {
-              document.querySelectorAll('.theme-option').forEach(el => el.classList.remove('active'));
-              document.querySelector(`.theme-option[data-theme="${theme}"]`)?.classList.add('active');
-              document.body.className = 'theme-' + theme;
-            }
+  <script>
+    const TARGET_WIDGET_ID = 'lindesk.notes.lin';
+    const STORAGE_SETTINGS_KEY = 'notes_settings_v2';
 
-            notifyAppearanceChange();
-          });
-        });
+    const DEFAULT_STATE = {
+      defaultTheme: 'yellow',
+      defaultFontSize: 15,
+      opacity: 100,
+      zoomKey: 'all',
+      plainTextPaste: true,
+      historyEnabled: true,
+      historyRetentionDays: 30,
+      historyMaxEntries: 50,
+      historySnapshotIntervalMin: 5,
+      clearHistoryNonce: 0
+    };
 
-        card.querySelector('.btn-font-dec').addEventListener('click', (e) => {
-          e.stopPropagation();
-          let size = parseInt(localStorage.getItem(`lin_sticky_notes_instance_${item.instanceId}_fontsize`) || localStorage.getItem('lin_sticky_notes_fontsize')) || 15;
-          size = Math.max(10, size - 1);
-          localStorage.setItem(`lin_sticky_notes_instance_${item.instanceId}_fontsize`, size + 'px');
-          card.querySelector('.note-card-content').style.fontSize = size + 'px';
-          card.querySelector('.card-font-size-val').textContent = size + 'px';
+    let state = { ...DEFAULT_STATE };
+    let toastTimer = 0;
 
-          if (item.instanceId === currentInstanceId) {
-            document.getElementById('fontSize').value = size;
-          }
+    const themePicker = document.getElementById('themePicker');
+    const defaultFontSizeEl = document.getElementById('defaultFontSize');
+    const defaultFontSizeValEl = document.getElementById('defaultFontSizeVal');
+    const opacityRangeEl = document.getElementById('opacityRange');
+    const opacityValEl = document.getElementById('opacityVal');
+    const zoomKeyEl = document.getElementById('zoomKey');
+    const plainTextPasteEl = document.getElementById('plainTextPaste');
+    const historyEnabledEl = document.getElementById('historyEnabled');
+    const historyFieldsEl = document.getElementById('historyFields');
+    const historyRetentionDaysEl = document.getElementById('historyRetentionDays');
+    const historyMaxEntriesEl = document.getElementById('historyMaxEntries');
+    const historySnapshotIntervalMinEl = document.getElementById('historySnapshotIntervalMin');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    const statusToastEl = document.getElementById('statusToast');
 
-          notifyAppearanceChange();
-        });
-
-        card.querySelector('.btn-font-inc').addEventListener('click', (e) => {
-          e.stopPropagation();
-          let size = parseInt(localStorage.getItem(`lin_sticky_notes_instance_${item.instanceId}_fontsize`) || localStorage.getItem('lin_sticky_notes_fontsize')) || 15;
-          size = Math.min(60, size + 1);
-          localStorage.setItem(`lin_sticky_notes_instance_${item.instanceId}_fontsize`, size + 'px');
-          card.querySelector('.note-card-content').style.fontSize = size + 'px';
-          card.querySelector('.card-font-size-val').textContent = size + 'px';
-
-          if (item.instanceId === currentInstanceId) {
-            document.getElementById('fontSize').value = size;
-          }
-
-          notifyAppearanceChange();
-        });
-
-        card.querySelector('.btn-delete').addEventListener('click', async (e) => {
-          e.stopPropagation();
-          const id = e.currentTarget.dataset.id;
-
-          const action = async () => {
-            console.log('[Notes Settings] Dashboard removing:', id);
-            try {
-              const r = await withTimeout(desktop.instances.remove(id), 5000, 'remove');
-              if (r && !r.ok) console.warn('[Notes Settings] remove failed:', r.error);
-            } catch (ex) { console.warn('[Notes Settings] remove timeout:', ex.message); }
-            await loadInstances();
-          };
-
-          const confirmClear = localStorage.getItem('lin_sticky_notes_confirm_clear') !== 'false';
-          if (confirmClear) {
-            showConfirmOverlay('确定要删除这个便签实例吗？此操作不可恢复。', action);
-          } else {
-            await action();
-          }
-        });
-
-        card.addEventListener('click', () => {
-          card.classList.toggle('expanded');
-        });
-
-        card.addEventListener('contextmenu', (e) => {
-          e.preventDefault();
-          closeContextMenu();
-
-          const menu = document.createElement('div');
-          menu.className = 'context-menu';
-
-          const isRunning = item.running;
-
-          const actionItem = document.createElement('div');
-          actionItem.className = 'context-menu-item';
-          if (isRunning) {
-            actionItem.textContent = '关闭';
-            actionItem.addEventListener('click', async () => {
-              try {
-                await withTimeout(desktop.instances.close(item.instanceId), 5000, 'close');
-              } catch (ex) { }
-              await loadInstances();
-            });
-          } else {
-            actionItem.textContent = '加载';
-            actionItem.addEventListener('click', async () => {
-              try {
-                await withTimeout(desktop.instances.load(item.instanceId), 5000, 'load');
-              } catch (ex) { }
-              await loadInstances();
-            });
-          }
-
-          const deleteItem = document.createElement('div');
-          deleteItem.className = 'context-menu-item delete';
-          deleteItem.textContent = '删除';
-          deleteItem.addEventListener('click', async () => {
-            const action = async () => {
-              try {
-                await withTimeout(desktop.instances.remove(item.instanceId), 5000, 'remove');
-              } catch (ex) { }
-              await loadInstances();
-            };
-            const confirmClear = localStorage.getItem('lin_sticky_notes_confirm_clear') !== 'false';
-            if (confirmClear) {
-              showConfirmOverlay('确定要删除这个便签实例吗？此操作不可恢复。', action);
-            } else {
-              await action();
-            }
-          });
-
-          menu.appendChild(actionItem);
-          menu.appendChild(deleteItem);
-
-          document.body.appendChild(menu);
-
-          // Position menu at cursor
-          const rect = menu.getBoundingClientRect();
-          let left = e.clientX;
-          let top = e.clientY;
-
-          if (left + rect.width > window.innerWidth) {
-            left = window.innerWidth - rect.width - 5;
-          }
-          if (top + rect.height > window.innerHeight) {
-            top = window.innerHeight - rect.height - 5;
-          }
-
-          menu.style.left = `${left}px`;
-          menu.style.top = `${top}px`;
-
-          currentContextMenu = menu;
-        });
-
-        notesGrid.appendChild(card);
-      }
+    function showToast(text) {
+      statusToastEl.textContent = text;
+      statusToastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        statusToastEl.classList.remove('show');
+      }, 1600);
     }
 
-    async function loadInstances() {
-      console.log('[Notes Settings] loadInstances called');
+    function normalizeState(raw) {
+      const merged = { ...DEFAULT_STATE, ...(raw && typeof raw === 'object' ? raw : {}) };
+      merged.defaultFontSize = Math.max(12, Math.min(28, Number(merged.defaultFontSize) || 15));
+      merged.opacity = Math.max(30, Math.min(100, Number(merged.opacity) || 100));
+      merged.plainTextPaste = merged.plainTextPaste !== false;
+      merged.historyEnabled = merged.historyEnabled !== false;
+      const days = Number(merged.historyRetentionDays);
+      merged.historyRetentionDays = Number.isFinite(days) && days >= 0 ? days : 30;
+      merged.historyMaxEntries = Math.max(10, Math.min(500, Number(merged.historyMaxEntries) || 50));
+      merged.historySnapshotIntervalMin = Math.max(1, Math.min(120, Number(merged.historySnapshotIntervalMin) || 5));
+      merged.clearHistoryNonce = Number(merged.clearHistoryNonce) || 0;
+      return merged;
+    }
 
-      if (!window.desktop || !desktop.instances || typeof desktop.instances.list !== 'function') {
-        const errMsg = 'desktop.instances.list 不可用（context=' + (window.desktop ? desktop.context : 'no desktop') + '）';
-        instList.innerHTML = `<div class="inst-empty">${errMsg}</div>`;
-        notesGrid.innerHTML = `<div class="inst-empty">${errMsg}</div>`;
-        return;
-      }
+    function renderUI() {
+      themePicker.querySelectorAll('.theme-option').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.theme === state.defaultTheme);
+      });
+      defaultFontSizeEl.value = String(state.defaultFontSize);
+      defaultFontSizeValEl.textContent = `${state.defaultFontSize}px`;
+      opacityRangeEl.value = String(state.opacity);
+      opacityValEl.textContent = `${state.opacity}%`;
+      zoomKeyEl.value = state.zoomKey;
+      plainTextPasteEl.checked = state.plainTextPaste;
 
-      const hasExistingItems = instList.querySelectorAll('.inst-item').length > 0;
-      if (!hasExistingItems) {
-        instList.innerHTML = '<div class="inst-empty">加载中…</div>';
-        notesGrid.innerHTML = '<div class="inst-empty">加载中…</div>';
-      }
-      let result;
+      historyEnabledEl.checked = state.historyEnabled;
+      historyFieldsEl.classList.toggle('disabled', !state.historyEnabled);
+      historyRetentionDaysEl.value = String(state.historyRetentionDays);
+      historyMaxEntriesEl.value = String(state.historyMaxEntries);
+      historySnapshotIntervalMinEl.value = String(state.historySnapshotIntervalMin);
+    }
+
+    function persistSettings(toastMessage = '设置已保存并同步') {
       try {
-        result = await withTimeout(desktop.instances.list(), 5000, 'list');
-      } catch (e) {
-        const errMsg = `❌ ${e.message}<br><small>请在 Debug 页面 Remove 后重新 Load 便签（需要 multiInstance 生效）</small>`;
-        instList.innerHTML = `<div class="inst-empty">${errMsg}</div>`;
-        notesGrid.innerHTML = `<div class="inst-empty">${errMsg}</div>`;
-        console.warn('[Notes Settings] list failed:', e.message);
-        return;
-      }
-      console.log('[Notes Settings] list result:', JSON.stringify(result));
+        localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(state));
+      } catch (_) {}
 
-      if (!result.ok) {
-        const errMsg = `加载失败: ${esc(result.error)}`;
-        instList.innerHTML = `<div class="inst-empty">${errMsg}</div>`;
-        notesGrid.innerHTML = `<div class="inst-empty">${errMsg}</div>`;
-        return;
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: '__lindesk_save_widget_settings__',
+          widgetId: TARGET_WIDGET_ID,
+          settings: state,
+          silent: true
+        }, '*');
       }
 
-      const list = result.instances || [];
-      currentInstances = list;
-      console.log('[Notes Settings] instances count:', list.length);
-      limitTip.style.display = list.length >= MAX ? 'block' : 'none';
-
-      // Render Dashboard Grid
-      renderNotesGrid(list);
-
-      // Render original list inside Settings
-      if (list.length === 0) {
-        instList.innerHTML = '<div class="inst-empty">暂无便签实例</div>';
-        return;
+      if (window.desktop && window.desktop.storage && typeof window.desktop.storage.set === 'function') {
+        window.desktop.storage.set(STORAGE_SETTINGS_KEY, state, 'widget').catch(() => {});
       }
-      instList.innerHTML = '';
-      let idx = 1;
-      for (const item of list) {
-        const isRunning = item.running && item.visible !== false;
-        const isHiddenState = item.running && item.visible === false;
-        const badgeClass = isRunning ? 'running' : isHiddenState ? 'hidden' : 'stopped';
-        const badgeLabel = isRunning ? '显示中' : isHiddenState ? '已隐藏' : '未运行';
-        const geo = item.geometry ? `${item.geometry.width}×${item.geometry.height}` : '';
-        const div = document.createElement('div');
-        div.className = 'inst-item';
-        div.innerHTML = `
-      <div class="inst-info" style="flex:1;min-width:0">
-        <div class="inst-id">便签 实例 ${idx++}</div>
-        <div class="inst-geo" style="margin-top:2px">${geo || '&nbsp;'}</div>
-      </div>
-      <span class="inst-status-badge ${badgeClass}" title="${badgeLabel}">
-        <span class="badge-dot"></span>${badgeLabel}
-      </span>
-      <button class="btn-act close" data-id="${esc(item.instanceId)}" style="display: none">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
-      </button>
-      <button class="btn-act remove" data-id="${esc(item.instanceId)}" title="删除此实例">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-      </button>
-    `;
-        div.querySelector('.btn-act.close').addEventListener('click', async (e) => {
-          if (e.currentTarget.disabled) return;
-          const id = e.currentTarget.dataset.id;
-          console.log('[Notes Settings] closing:', id);
-          try {
-            const r = await withTimeout(desktop.instances.close(id), 5000, 'close');
-            if (r && !r.ok) console.warn('[Notes Settings] close failed:', r.error);
-          } catch (ex) { console.warn('[Notes Settings] close timeout:', ex.message); }
-          await loadInstances();
+
+      showToast(toastMessage);
+    }
+
+    function bindEvents() {
+      themePicker.querySelectorAll('.theme-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.defaultTheme = btn.dataset.theme;
+          renderUI();
+          persistSettings();
         });
-        div.querySelector('.btn-act.remove').addEventListener('click', async (e) => {
-          const id = e.currentTarget.dataset.id;
+      });
 
-          const action = async () => {
-            console.log('[Notes Settings] removing:', id);
-            try {
-              const r = await withTimeout(desktop.instances.remove(id), 5000, 'remove');
-              if (r && !r.ok) console.warn('[Notes Settings] remove failed:', r.error);
-            } catch (ex) { console.warn('[Notes Settings] remove timeout:', ex.message); }
-            await loadInstances();
-          };
+      defaultFontSizeEl.addEventListener('input', () => {
+        state.defaultFontSize = Number(defaultFontSizeEl.value) || 15;
+        defaultFontSizeValEl.textContent = `${state.defaultFontSize}px`;
+      });
+      defaultFontSizeEl.addEventListener('change', () => persistSettings());
 
-          const confirmClear = localStorage.getItem('lin_sticky_notes_confirm_clear') !== 'false';
-          if (confirmClear) {
-            showConfirmOverlay('确定要删除这个便签实例吗？此操作不可恢复。', action);
-          } else {
-            await action();
+      opacityRangeEl.addEventListener('input', () => {
+        state.opacity = Number(opacityRangeEl.value) || 100;
+        opacityValEl.textContent = `${state.opacity}%`;
+      });
+      opacityRangeEl.addEventListener('change', () => persistSettings());
+
+      zoomKeyEl.addEventListener('change', () => {
+        state.zoomKey = zoomKeyEl.value;
+        persistSettings();
+      });
+
+      plainTextPasteEl.addEventListener('change', () => {
+        state.plainTextPaste = plainTextPasteEl.checked;
+        persistSettings();
+      });
+
+      historyEnabledEl.addEventListener('change', () => {
+        state.historyEnabled = historyEnabledEl.checked;
+        renderUI();
+        persistSettings();
+      });
+
+      historyRetentionDaysEl.addEventListener('change', () => {
+        state.historyRetentionDays = Number(historyRetentionDaysEl.value);
+        persistSettings();
+      });
+
+      historyMaxEntriesEl.addEventListener('change', () => {
+        state.historyMaxEntries = Number(historyMaxEntriesEl.value);
+        persistSettings();
+      });
+
+      historySnapshotIntervalMinEl.addEventListener('change', () => {
+        state.historySnapshotIntervalMin = Number(historySnapshotIntervalMinEl.value);
+        persistSettings();
+      });
+
+      clearHistoryBtn.addEventListener('click', () => {
+        state.clearHistoryNonce = Date.now();
+        persistSettings('已下发清空全部历史指令');
+      });
+
+      window.addEventListener('message', (e) => {
+        const data = e.data;
+        if (!data || typeof data !== 'object') return;
+        if (
+          data.type === '__lindesk_init_widget_settings__' ||
+          data.type === '__lindesk_settings_save_success__' ||
+          data.type === 'settings_updated' ||
+          data.type === 'settings_changed'
+        ) {
+          const incoming = data.settings || (data.widget && data.widget.settingsValues);
+          if (incoming && typeof incoming === 'object' && Object.keys(incoming).length > 0) {
+            state = normalizeState(incoming);
+            renderUI();
           }
-        });
-        instList.appendChild(div);
-      }
-    }
-
-    btnNew.addEventListener('click', async () => {
-      console.log('[Notes Settings] create instance clicked');
-      let listResult;
-      try {
-        listResult = await withTimeout(desktop.instances.list(), 5000, 'list');
-        if (listResult.ok && (listResult.instances || []).length >= MAX) {
-          limitTip.style.display = 'block';
-          return;
-        }
-      } catch (e) { console.warn('[Notes Settings] pre-create list failed:', e.message); }
-
-      btnNew.disabled = true;
-      const btnNewDash = document.getElementById('btnNewDash');
-      if (btnNewDash) btnNewDash.disabled = true;
-      try {
-        const r = await withTimeout(desktop.instances.create(), 5000, 'create');
-        console.log('[Notes Settings] create result:', JSON.stringify(r));
-        if (r && !r.ok) console.warn('[Notes Settings] create failed:', r.error);
-      } catch (e) {
-        console.warn('[Notes Settings] create timeout:', e.message);
-      }
-      btnNew.disabled = false;
-      if (btnNewDash) btnNewDash.disabled = false;
-      await loadInstances();
-    });
-
-    btnRefresh.addEventListener('click', async () => {
-      refreshIcon.classList.add('spinning');
-      await loadInstances();
-      setTimeout(() => refreshIcon.classList.remove('spinning'), 400);
-    });
-
-    // Auto-refresh: poll every 2s so the list stays up-to-date
-    let _autoRefreshTimer = null;
-    function startAutoRefresh() {
-      stopAutoRefresh();
-      _autoRefreshTimer = setInterval(() => {
-        loadInstances();
-      }, 2000);
-    }
-    function stopAutoRefresh() {
-      if (_autoRefreshTimer) {
-        clearInterval(_autoRefreshTimer);
-        _autoRefreshTimer = null;
-      }
-    }
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) stopAutoRefresh();
-      else startAutoRefresh();
-    });
-
-    let currentContextMenu = null;
-
-    function closeContextMenu() {
-      if (currentContextMenu) {
-        currentContextMenu.remove();
-        currentContextMenu = null;
-      }
-    }
-
-    document.addEventListener('click', closeContextMenu);
-    document.addEventListener('contextmenu', (e) => {
-      if (!e.target.closest('.note-card')) {
-        closeContextMenu();
-      }
-    });
-
-    if (window.chrome && chrome.webview) {
-      chrome.webview.addEventListener('message', event => {
-        const message = event.data || {};
-        if (message.type === 'linwidget_appearance_changed_notification') {
-          console.log('[Notes Settings] Received appearance changed notification, reloading instances...');
-          loadInstances();
         }
       });
     }
 
-    loadInstances();
-    startAutoRefresh();
+    function init() {
+      try {
+        const cached = localStorage.getItem(STORAGE_SETTINGS_KEY);
+        if (cached) {
+          state = normalizeState(JSON.parse(cached));
+        }
+      } catch (_) {}
+
+      renderUI();
+      bindEvents();
+
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: '__lindesk_get_widget_settings__',
+          widgetId: TARGET_WIDGET_ID
+        }, '*');
+      }
+
+      if (window.desktop && window.desktop.storage && typeof window.desktop.storage.get === 'function') {
+        window.desktop.storage.get(STORAGE_SETTINGS_KEY, 'widget').then((saved) => {
+          if (saved && typeof saved === 'object') {
+            state = normalizeState(saved);
+            renderUI();
+          }
+        }).catch(() => {});
+      }
+    }
+
+    init();
   </script>
 </body>
 

@@ -10,8 +10,16 @@
 #include <QMutexLocker>
 #include <QRunnable>
 #include <QThreadPool>
+#include <mutex>
 #include <windows.h>
 #include <objbase.h>
+
+namespace {
+qint64 qImageBytes(const QImage& img)
+{
+    return img.isNull() ? 0 : static_cast<qint64>(img.sizeInBytes());
+}
+} // namespace
 
 IconCacheManager::IconCacheManager(QObject* parent)
     : QObject(parent)
@@ -37,7 +45,7 @@ QIcon IconCacheManager::getIcon(const QString& key, const std::function<QIcon()>
     const QIcon icon = loader ? loader() : QIcon();
     if (!icon.isNull()) {
         QMutexLocker locker(&m_mutex);
-        m_iconCache.put(key, icon, m_maxCapacity);
+        m_iconCache.put(key, icon, m_maxIconCapacity);
     }
     return icon;
 }
@@ -55,7 +63,7 @@ QImage IconCacheManager::getImage(const QString& key, const std::function<QImage
     const QImage image = loader ? loader() : QImage();
     if (!image.isNull()) {
         QMutexLocker locker(&m_mutex);
-        m_imageCache.put(key, image, m_maxCapacity);
+        m_imageCache.put(key, image, m_maxCapacity, qImageBytes(image), m_maxImageBytes);
     }
     return image;
 }
@@ -72,8 +80,9 @@ QPixmap IconCacheManager::getPixmap(const QString& key, const std::function<QPix
 
     const QPixmap pixmap = loader ? loader() : QPixmap();
     if (!pixmap.isNull()) {
+        const QImage img = pixmap.toImage();
         QMutexLocker locker(&m_mutex);
-        m_imageCache.put(key, pixmap.toImage(), m_maxCapacity);
+        m_imageCache.put(key, img, m_maxCapacity, qImageBytes(img), m_maxImageBytes);
     }
     return pixmap;
 }
@@ -82,7 +91,8 @@ void IconCacheManager::putImage(const QString& key, const QImage& image)
 {
     if (image.isNull()) return;
     QMutexLocker locker(&m_mutex);
-    m_imageCache.put(key, image, m_maxCapacity);
+    m_failedKeys.remove(key);
+    m_imageCache.put(key, image, m_maxCapacity, qImageBytes(image), m_maxImageBytes);
 }
 
 void IconCacheManager::putPixmap(const QString& key, const QPixmap& pixmap)
@@ -106,12 +116,14 @@ void IconCacheManager::invalidateIconsByPrefix(const QString& prefix)
 void IconCacheManager::invalidateImage(const QString& key)
 {
     QMutexLocker locker(&m_mutex);
+    m_failedKeys.remove(key);
     m_imageCache.remove(key);
 }
 
 void IconCacheManager::invalidatePixmap(const QString& key)
 {
     QMutexLocker locker(&m_mutex);
+    m_failedKeys.remove(key);
     m_imageCache.remove(key);
 }
 
@@ -119,6 +131,13 @@ void IconCacheManager::invalidatePixmapsByPrefix(const QString& prefix)
 {
     QMutexLocker locker(&m_mutex);
     m_imageCache.removeByPrefix(prefix);
+    for (auto it = m_failedKeys.begin(); it != m_failedKeys.end();) {
+        if (it->startsWith(prefix)) {
+            it = m_failedKeys.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void IconCacheManager::invalidateItemCache(const QString& iconKey, const QString& normalizedPath)
@@ -144,6 +163,7 @@ void IconCacheManager::clear()
     m_iconCache.clear();
     m_imageCache.clear();
     m_inFlightKeys.clear();
+    m_failedKeys.clear();
 }
 
 void IconCacheManager::setMaxCapacity(int maxCapacity)
@@ -156,6 +176,25 @@ int IconCacheManager::maxCapacity() const
 {
     QMutexLocker locker(&m_mutex);
     return m_maxCapacity;
+}
+
+void IconCacheManager::setMaxImageBytes(qint64 maxBytes)
+{
+    QMutexLocker locker(&m_mutex);
+    m_maxImageBytes = qMax<qint64>(1024 * 1024, maxBytes);
+    m_imageCache.evictToByteBudget(m_maxImageBytes, false);
+}
+
+qint64 IconCacheManager::maxImageBytes() const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_maxImageBytes;
+}
+
+qint64 IconCacheManager::imageCacheBytes() const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_imageCache.totalBytes;
 }
 
 int IconCacheManager::iconCount() const
@@ -177,7 +216,8 @@ QString IconCacheManager::diskCacheDirectory() const
 
 QString IconCacheManager::computeDiskKey(const QString& filePath, qint64 mtime, int sizeTier) const
 {
-    const QString raw = QString("v6:%1|%2|%3").arg(QDir::toNativeSeparators(filePath).toLower()).arg(mtime).arg(sizeTier);
+    // v8：支持 SVG/SVGZ、扩展栅格图与 Shell 缩略图管线，旧版预览缓存整体失效
+    const QString raw = QString("v8:%1|%2|%3").arg(QDir::toNativeSeparators(filePath).toLower()).arg(mtime).arg(sizeTier);
     return QString::fromUtf8(QCryptographicHash::hash(raw.toUtf8(), QCryptographicHash::Md5).toHex());
 }
 
@@ -203,9 +243,20 @@ void IconCacheManager::saveDiskCache(const QString& diskKey, const QImage& image
 {
     if (diskKey.isEmpty() || image.isNull()) return;
     const QString dir = diskCacheDirectory();
-    QDir().mkpath(dir);
+    static std::once_flag s_dirOnce;
+    std::call_once(s_dirOnce, [&dir]() {
+        QDir().mkpath(dir);
+    });
     const QString filePath = QDir(dir).filePath(diskKey + QStringLiteral(".png"));
-    image.save(filePath, "PNG");
+    image.save(filePath, "PNG", 85);
+}
+
+void IconCacheManager::saveDiskCacheAsync(const QString& diskKey, const QImage& image) const
+{
+    if (diskKey.isEmpty() || image.isNull()) return;
+    QThreadPool::globalInstance()->start([this, diskKey, image]() {
+        saveDiskCache(diskKey, image);
+    });
 }
 
 QPixmap IconCacheManager::genericFolderPlaceholder(int size)
@@ -264,6 +315,12 @@ bool IconCacheManager::isPendingAsync(const QString& memKey) const
     return m_inFlightKeys.contains(memKey);
 }
 
+bool IconCacheManager::hasFailedAsync(const QString& memKey) const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_failedKeys.contains(memKey);
+}
+
 void IconCacheManager::requestAsyncPixmap(
     const QString& memKey,
     const QString& diskKey,
@@ -276,7 +333,7 @@ void IconCacheManager::requestAsyncPixmap(
         if (m_imageCache.get(memKey, cached)) {
             return;
         }
-        if (m_inFlightKeys.contains(memKey)) {
+        if (m_inFlightKeys.contains(memKey) || m_failedKeys.contains(memKey)) {
             return;
         }
         m_inFlightKeys.insert(memKey);
@@ -319,18 +376,22 @@ void IconCacheManager::requestAsyncPixmap(
                 QMutexLocker locker(&manager->m_mutex);
                 manager->m_inFlightKeys.remove(memKey);
                 if (!result.isNull()) {
-                    manager->m_imageCache.put(memKey, result, manager->m_maxCapacity);
+                    manager->m_failedKeys.remove(memKey);
+                    manager->m_imageCache.put(memKey, result, manager->m_maxCapacity, qImageBytes(result), manager->m_maxImageBytes);
+                } else {
+                    if (manager->m_failedKeys.size() >= manager->m_maxCapacity) {
+                        manager->m_failedKeys.clear();
+                    }
+                    manager->m_failedKeys.insert(memKey);
                 }
             }
 
-            if (!result.isNull()) {
-                const QString nPath = notifyPath;
-                const QString mKey = memKey;
-                IconCacheManager* m = manager;
-                QMetaObject::invokeMethod(m, [m, mKey, nPath]() {
-                    emit m->iconLoaded(mKey, nPath);
-                }, Qt::QueuedConnection);
-            }
+            const QString nPath = notifyPath;
+            const QString mKey = memKey;
+            IconCacheManager* m = manager;
+            QMetaObject::invokeMethod(m, [m, mKey, nPath]() {
+                emit m->iconLoaded(mKey, nPath);
+            }, Qt::QueuedConnection);
         }
     };
 

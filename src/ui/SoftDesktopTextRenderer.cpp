@@ -4,7 +4,86 @@
 #include <QImage>
 #include <QPainter>
 #include <QPaintDevice>
+#include <QRgb>
 #include <QVector>
+
+namespace {
+
+void blurHorizontalAlpha(const quint8* src, quint8* dst, int w, int h, int radius, QVector<int>& prefix)
+{
+    if (prefix.size() < w + 1) {
+        prefix.resize(w + 1);
+    }
+    int* p = prefix.data();
+
+    for (int y = 0; y < h; ++y) {
+        const quint8* srcRow = src + static_cast<size_t>(y) * w;
+        quint8* dstRow = dst + static_cast<size_t>(y) * w;
+        p[0] = 0;
+        for (int x = 0; x < w; ++x) {
+            p[x + 1] = p[x] + srcRow[x];
+        }
+        for (int x = 0; x < w; ++x) {
+            const int left = qMax(0, x - radius);
+            const int right = qMin(w - 1, x + radius);
+            const int sum = p[right + 1] - p[left];
+            const int count = right - left + 1;
+            dstRow[x] = static_cast<quint8>(count > 0 ? sum / count : 0);
+        }
+    }
+}
+
+void blurVerticalAlpha(const quint8* src, quint8* dst, int w, int h, int radius, QVector<int>& prefix)
+{
+    if (prefix.size() < h + 1) {
+        prefix.resize(h + 1);
+    }
+    int* p = prefix.data();
+
+    for (int x = 0; x < w; ++x) {
+        p[0] = 0;
+        for (int y = 0; y < h; ++y) {
+            p[y + 1] = p[y] + src[static_cast<size_t>(y) * w + x];
+        }
+        for (int y = 0; y < h; ++y) {
+            const int top = qMax(0, y - radius);
+            const int bottom = qMin(h - 1, y + radius);
+            const int sum = p[bottom + 1] - p[top];
+            const int count = bottom - top + 1;
+            dst[static_cast<size_t>(y) * w + x] = static_cast<quint8>(count > 0 ? sum / count : 0);
+        }
+    }
+}
+
+QImage tintAlphaToImage(const quint8* alphaBuf, int w, int h, qreal dpr, const QColor& color, bool doubleOverlay)
+{
+    QImage out(QSize(w, h), QImage::Format_ARGB32_Premultiplied);
+    out.setDevicePixelRatio(dpr);
+    const int cr = color.red();
+    const int cg = color.green();
+    const int cb = color.blue();
+    const int ca = color.alpha();
+
+    for (int y = 0; y < h; ++y) {
+        const quint8* alphaRow = alphaBuf + static_cast<size_t>(y) * w;
+        QRgb* dstRow = reinterpret_cast<QRgb*>(out.scanLine(y));
+        if (doubleOverlay) {
+            for (int x = 0; x < w; ++x) {
+                const int a1 = qMin(255, static_cast<int>(alphaRow[x]) * ca / 255);
+                const int aEff = a1 + ((a1 * (255 - a1) + 127) / 255);
+                dstRow[x] = qPremultiply(qRgba(cr, cg, cb, qMin(255, aEff)));
+            }
+        } else {
+            for (int x = 0; x < w; ++x) {
+                const int a = qMin(255, static_cast<int>(alphaRow[x]) * ca / 255);
+                dstRow[x] = qPremultiply(qRgba(cr, cg, cb, a));
+            }
+        }
+    }
+    return out;
+}
+
+} // namespace
 
 void SoftDesktopTextRenderer::drawText(QPainter* painter,
                                        const QRect& rect,
@@ -51,28 +130,56 @@ void SoftDesktopTextRenderer::drawText(QPainter* painter,
         return;
     }
 
-    const int maxRadius = qMax(options.largeGlowRadius, options.tightGlowRadius);
-    const int maxOffset = qMax(qMax(qAbs(options.glowOffset.x()), qAbs(options.glowOffset.y())),
-                               qMax(qAbs(options.innerShadowOffset.x()), qAbs(options.innerShadowOffset.y())));
-    const qreal devicePixelRatio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-    const int maskMargin = maxRadius + maxOffset;
-    const QRect localTextRect(maskMargin, maskMargin, rect.width(), rect.height());
-    const QSize maskLogicalSize(rect.width() + maskMargin * 2, rect.height() + maskMargin * 2);
-    const QImage textMask = buildTextMask(maskLogicalSize, devicePixelRatio, localTextRect, elidedLines, font, options);
+    const bool hasLargeGlow = options.largeGlowRadius > 0;
+    const bool hasTightGlow = options.tightGlowRadius > 0;
+    if (hasLargeGlow || hasTightGlow) {
+        const int maxRadius = qMax(options.largeGlowRadius, options.tightGlowRadius);
+        const int maxOffset = qMax(qMax(qAbs(options.glowOffset.x()), qAbs(options.glowOffset.y())),
+                                   qMax(qAbs(options.innerShadowOffset.x()), qAbs(options.innerShadowOffset.y())));
+        const qreal devicePixelRatio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+        const int maskMargin = maxRadius + maxOffset;
+        const QRect localTextRect(maskMargin, maskMargin, rect.width(), rect.height());
+        const QSize maskLogicalSize(rect.width() + maskMargin * 2, rect.height() + maskMargin * 2);
+        const QImage textMask = buildTextMask(maskLogicalSize, devicePixelRatio, localTextRect, elidedLines, font, options);
 
-    if (!textMask.isNull()) {
-        if (options.largeGlowRadius > 0) {
-            const QImage glowLarge = blurAlphaImage(textMask, options.glowColor, options.largeGlowRadius);
-            painter->drawImage(QPointF(rect.left() - maskMargin + options.glowOffset.x(),
-                                       rect.top() - maskMargin + options.glowOffset.y()),
-                               glowLarge);
-        }
+        if (!textMask.isNull()) {
+            const int w = textMask.width();
+            const int h = textMask.height();
+            const int total = w * h;
+            QVector<quint8> srcAlpha(total);
+            for (int y = 0; y < h; ++y) {
+                const QRgb* maskRow = reinterpret_cast<const QRgb*>(textMask.constScanLine(y));
+                quint8* dstRow = srcAlpha.data() + static_cast<size_t>(y) * w;
+                for (int x = 0; x < w; ++x) {
+                    dstRow[x] = static_cast<quint8>(qAlpha(maskRow[x]));
+                }
+            }
 
-        if (options.tightGlowRadius > 0) {
-            const QImage glowTight = blurAlphaImage(textMask, options.glowColor, options.tightGlowRadius);
-            painter->drawImage(QPointF(rect.left() - maskMargin + options.glowOffset.x(),
-                                       rect.top() - maskMargin + options.glowOffset.y()),
-                               glowTight);
+            QVector<quint8> tempAlpha(total);
+            QVector<quint8> outAlpha(total);
+            QVector<int> prefix(qMax(w, h) + 1);
+            const QPointF drawPos(rect.left() - maskMargin + options.glowOffset.x(),
+                                  rect.top() - maskMargin + options.glowOffset.y());
+
+            if (hasLargeGlow && hasTightGlow && options.largeGlowRadius == options.tightGlowRadius) {
+                blurHorizontalAlpha(srcAlpha.constData(), tempAlpha.data(), w, h, options.largeGlowRadius, prefix);
+                blurVerticalAlpha(tempAlpha.constData(), outAlpha.data(), w, h, options.largeGlowRadius, prefix);
+                const QImage glow = tintAlphaToImage(outAlpha.constData(), w, h, devicePixelRatio, options.glowColor, true);
+                painter->drawImage(drawPos, glow);
+            } else {
+                if (hasLargeGlow) {
+                    blurHorizontalAlpha(srcAlpha.constData(), tempAlpha.data(), w, h, options.largeGlowRadius, prefix);
+                    blurVerticalAlpha(tempAlpha.constData(), outAlpha.data(), w, h, options.largeGlowRadius, prefix);
+                    const QImage glowLarge = tintAlphaToImage(outAlpha.constData(), w, h, devicePixelRatio, options.glowColor, false);
+                    painter->drawImage(drawPos, glowLarge);
+                }
+                if (hasTightGlow) {
+                    blurHorizontalAlpha(srcAlpha.constData(), tempAlpha.data(), w, h, options.tightGlowRadius, prefix);
+                    blurVerticalAlpha(tempAlpha.constData(), outAlpha.data(), w, h, options.tightGlowRadius, prefix);
+                    const QImage glowTight = tintAlphaToImage(outAlpha.constData(), w, h, devicePixelRatio, options.glowColor, false);
+                    painter->drawImage(drawPos, glowTight);
+                }
+            }
         }
     }
 
@@ -144,27 +251,24 @@ QImage SoftDesktopTextRenderer::blurAlphaImage(const QImage& source, const QColo
         return source;
     }
 
-    QImage horizontal(source.size(), QImage::Format_ARGB32_Premultiplied);
-    horizontal.setDevicePixelRatio(source.devicePixelRatio());
-    horizontal.fill(Qt::transparent);
-
-    QImage blurred(source.size(), QImage::Format_ARGB32_Premultiplied);
-    blurred.setDevicePixelRatio(source.devicePixelRatio());
-    blurred.fill(Qt::transparent);
-
-    blurHorizontal(source, horizontal, radius);
-    blurVertical(horizontal, blurred, radius);
-
-    for (int y = 0; y < blurred.height(); ++y) {
-        QRgb* row = reinterpret_cast<QRgb*>(blurred.scanLine(y));
-        for (int x = 0; x < blurred.width(); ++x) {
-            const int alpha = qAlpha(row[x]);
-            row[x] = qRgba(color.red(), color.green(), color.blue(),
-                           qMin(255, alpha * color.alpha() / 255));
+    const int w = source.width();
+    const int h = source.height();
+    const int total = w * h;
+    QVector<quint8> srcAlpha(total);
+    for (int y = 0; y < h; ++y) {
+        const QRgb* row = reinterpret_cast<const QRgb*>(source.constScanLine(y));
+        quint8* dstRow = srcAlpha.data() + static_cast<size_t>(y) * w;
+        for (int x = 0; x < w; ++x) {
+            dstRow[x] = static_cast<quint8>(qAlpha(row[x]));
         }
     }
 
-    return blurred;
+    QVector<quint8> tempAlpha(total);
+    QVector<quint8> outAlpha(total);
+    QVector<int> prefix(qMax(w, h) + 1);
+    blurHorizontalAlpha(srcAlpha.constData(), tempAlpha.data(), w, h, radius, prefix);
+    blurVerticalAlpha(tempAlpha.constData(), outAlpha.data(), w, h, radius, prefix);
+    return tintAlphaToImage(outAlpha.constData(), w, h, source.devicePixelRatio(), color, false);
 }
 
 void SoftDesktopTextRenderer::blurHorizontal(const QImage& source, QImage& target, int radius)
@@ -172,9 +276,10 @@ void SoftDesktopTextRenderer::blurHorizontal(const QImage& source, QImage& targe
     QVector<int> alphaPrefix(source.width() + 1);
 
     for (int y = 0; y < source.height(); ++y) {
+        const QRgb* src = reinterpret_cast<const QRgb*>(source.constScanLine(y));
         alphaPrefix[0] = 0;
         for (int x = 0; x < source.width(); ++x) {
-            alphaPrefix[x + 1] = alphaPrefix[x] + qAlpha(source.pixel(x, y));
+            alphaPrefix[x + 1] = alphaPrefix[x] + qAlpha(src[x]);
         }
 
         QRgb* dst = reinterpret_cast<QRgb*>(target.scanLine(y));
@@ -191,21 +296,29 @@ void SoftDesktopTextRenderer::blurHorizontal(const QImage& source, QImage& targe
 
 void SoftDesktopTextRenderer::blurVertical(const QImage& source, QImage& target, int radius)
 {
-    QVector<int> alphaPrefix(source.height() + 1);
+    const int w = source.width();
+    const int h = source.height();
+    QVector<int> alphaPrefix(h + 1);
+    QVector<const QRgb*> srcRows(h);
+    QVector<QRgb*> dstRows(h);
+    for (int y = 0; y < h; ++y) {
+        srcRows[y] = reinterpret_cast<const QRgb*>(source.constScanLine(y));
+        dstRows[y] = reinterpret_cast<QRgb*>(target.scanLine(y));
+    }
 
-    for (int x = 0; x < source.width(); ++x) {
+    for (int x = 0; x < w; ++x) {
         alphaPrefix[0] = 0;
-        for (int y = 0; y < source.height(); ++y) {
-            alphaPrefix[y + 1] = alphaPrefix[y] + qAlpha(source.pixel(x, y));
+        for (int y = 0; y < h; ++y) {
+            alphaPrefix[y + 1] = alphaPrefix[y] + qAlpha(srcRows[y][x]);
         }
 
-        for (int y = 0; y < source.height(); ++y) {
+        for (int y = 0; y < h; ++y) {
             const int top = qMax(0, y - radius);
-            const int bottom = qMin(source.height() - 1, y + radius);
+            const int bottom = qMin(h - 1, y + radius);
             const int sum = alphaPrefix[bottom + 1] - alphaPrefix[top];
             const int count = bottom - top + 1;
             const int alpha = count > 0 ? sum / count : 0;
-            reinterpret_cast<QRgb*>(target.scanLine(y))[x] = qRgba(255, 255, 255, alpha);
+            dstRows[y][x] = qRgba(255, 255, 255, alpha);
         }
     }
 }

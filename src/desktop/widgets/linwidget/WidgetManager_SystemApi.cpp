@@ -22,7 +22,12 @@ void WidgetManager::handleSystemInfoRequest(const QJsonObject& message)
     }
 
     if (action == QStringLiteral("snapshot")) {
-        sendSystemInfoResponse(instanceId, requestId, action, true, m_systemInfoService.snapshot());
+        QJsonObject data;
+        if (m_systemInfoState) {
+            QMutexLocker lock(&m_systemInfoState->mutex);
+            data = m_systemInfoState->service.snapshot();
+        }
+        sendSystemInfoResponse(instanceId, requestId, action, true, data);
         return;
     }
     const QStringList categories {
@@ -36,7 +41,12 @@ void WidgetManager::handleSystemInfoRequest(const QJsonObject& message)
         QStringLiteral("uptime")
     };
     if (categories.contains(action)) {
-        sendSystemInfoResponse(instanceId, requestId, action, true, m_systemInfoService.categorySnapshot(action));
+        QJsonObject data;
+        if (m_systemInfoState) {
+            QMutexLocker lock(&m_systemInfoState->mutex);
+            data = m_systemInfoState->service.categorySnapshot(action);
+        }
+        sendSystemInfoResponse(instanceId, requestId, action, true, data);
         return;
     }
 
@@ -45,32 +55,29 @@ void WidgetManager::handleSystemInfoRequest(const QJsonObject& message)
             sendSystemInfoResponse(instanceId, requestId, action, false, QJsonObject(), QStringLiteral("Missing watch id."));
             return;
         }
-        const QString timerKey = instanceId + QLatin1Char('\n') + watchId;
-        if (QTimer* oldTimer = m_systemInfoWatchTimers.take(timerKey)) {
-            oldTimer->deleteLater();
-        }
+        const QString watchKey = instanceId + QLatin1Char('\n') + watchId;
         const int intervalMs = qMax(500, message.value(QStringLiteral("intervalMs")).toInt(1000));
-        auto* timer = new QTimer(this);
-        timer->setInterval(intervalMs);
-        connect(timer, &QTimer::timeout, this, [this, instanceId, watchId]() {
-            const WidgetInstance inst = m_instances.value(instanceId);
-            if (inst.instanceId.isEmpty()) {
-                stopSystemInfoWatchesForInstance(instanceId);
-                return;
-            }
-            sendSystemInfoUpdate(instanceId, watchId, m_systemInfoService.snapshot());
-        });
-        m_systemInfoWatchTimers.insert(timerKey, timer);
-        timer->start();
-        sendSystemInfoResponse(instanceId, requestId, action, true, m_systemInfoService.snapshot());
+        SystemInfoWatchEntry entry;
+        entry.instanceId = instanceId;
+        entry.watchId = watchId;
+        entry.intervalMs = intervalMs;
+        entry.lastEmitMs = QDateTime::currentMSecsSinceEpoch();
+        m_systemInfoWatches.insert(watchKey, entry);
+        updateSystemInfoPollSchedule();
+
+        QJsonObject initialSnapshot;
+        if (m_systemInfoState) {
+            QMutexLocker lock(&m_systemInfoState->mutex);
+            initialSnapshot = m_systemInfoState->service.snapshot();
+        }
+        sendSystemInfoResponse(instanceId, requestId, action, true, initialSnapshot);
         return;
     }
 
     if (action == QStringLiteral("unwatch")) {
-        const QString timerKey = instanceId + QLatin1Char('\n') + watchId;
-        if (QTimer* timer = m_systemInfoWatchTimers.take(timerKey)) {
-            timer->deleteLater();
-        }
+        const QString watchKey = instanceId + QLatin1Char('\n') + watchId;
+        m_systemInfoWatches.remove(watchKey);
+        updateSystemInfoPollSchedule();
         sendSystemInfoResponse(instanceId, requestId, action, true);
         return;
     }
@@ -199,15 +206,91 @@ void WidgetManager::sendStorageResponse(const QString& instanceId,
 void WidgetManager::stopSystemInfoWatchesForInstance(const QString& instanceId)
 {
     const QString prefix = instanceId + QLatin1Char('\n');
-    const QStringList keys = m_systemInfoWatchTimers.keys();
+    const QStringList keys = m_systemInfoWatches.keys();
     for (const QString& key : keys) {
-        if (!key.startsWith(prefix)) {
-            continue;
-        }
-        if (QTimer* timer = m_systemInfoWatchTimers.take(key)) {
-            timer->deleteLater();
+        if (key.startsWith(prefix)) {
+            m_systemInfoWatches.remove(key);
         }
     }
+    updateSystemInfoPollSchedule();
+}
+
+void WidgetManager::updateSystemInfoPollSchedule()
+{
+    if (m_wallpaperSuspended || m_systemInfoWatches.isEmpty()) {
+        if (m_systemInfoPollTimer.isActive()) {
+            m_systemInfoPollTimer.stop();
+        }
+        return;
+    }
+
+    int minIntervalMs = 1000;
+    for (auto it = m_systemInfoWatches.constBegin(); it != m_systemInfoWatches.constEnd(); ++it) {
+        minIntervalMs = qMin(minIntervalMs, qMax(500, it.value().intervalMs));
+    }
+
+    if (m_systemInfoPollTimer.interval() != minIntervalMs || !m_systemInfoPollTimer.isActive()) {
+        m_systemInfoPollTimer.setInterval(minIntervalMs);
+        m_systemInfoPollTimer.start();
+    }
+}
+
+void WidgetManager::pollSystemInfoAsync()
+{
+    if (m_wallpaperSuspended || m_systemInfoWatches.isEmpty()) {
+        updateSystemInfoPollSchedule();
+        return;
+    }
+
+    if (m_systemInfoPollInFlight || !m_systemInfoState) {
+        return;
+    }
+
+    m_systemInfoPollInFlight = true;
+    QPointer<WidgetManager> self(this);
+    const std::shared_ptr<SystemInfoState> state = m_systemInfoState;
+
+    QThreadPool::globalInstance()->start([self, state]() {
+        QJsonObject snapshotData;
+        {
+            QMutexLocker lock(&state->mutex);
+            snapshotData = state->service.snapshot();
+        }
+
+        if (!self) {
+            return;
+        }
+
+        QMetaObject::invokeMethod(self, [self, snapshotData]() {
+            if (!self) {
+                return;
+            }
+            self->m_systemInfoPollInFlight = false;
+            if (self->m_wallpaperSuspended || self->m_systemInfoWatches.isEmpty()) {
+                self->updateSystemInfoPollSchedule();
+                return;
+            }
+
+            const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+            QStringList staleInstances;
+
+            for (auto it = self->m_systemInfoWatches.begin(); it != self->m_systemInfoWatches.end(); ++it) {
+                SystemInfoWatchEntry& entry = it.value();
+                if (!self->m_instances.contains(entry.instanceId)) {
+                    staleInstances.append(entry.instanceId);
+                    continue;
+                }
+                if (nowMs - entry.lastEmitMs >= entry.intervalMs - 50) {
+                    entry.lastEmitMs = nowMs;
+                    self->sendSystemInfoUpdate(entry.instanceId, entry.watchId, snapshotData);
+                }
+            }
+
+            for (const QString& staleId : staleInstances) {
+                self->stopSystemInfoWatchesForInstance(staleId);
+            }
+        }, Qt::QueuedConnection);
+    });
 }
 
 

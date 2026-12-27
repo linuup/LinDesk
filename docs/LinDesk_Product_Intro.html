@@ -65,31 +65,32 @@
 <div class="wrap">
 <nav class="doc-nav">
     <a href="LinDesk_Docs_Index.html">文档中心</a>
+    <a href="release-notes.md">发布日志</a>
     <a href="LinDesk_Product_Intro.html" class="active">产品介绍</a>
     <a href="LinDesk_Module_Guide.html">模块介绍</a>
     <a href="LinDesk_Architecture_Guide.html">架构指南</a>
     <a href="LinDesk_Todo.html">任务清单</a>
     <a href="LinDesk_Widget_Platform_Plan.html">组件平台</a>
-    <a href="LinDesk_Widget_Management_Interaction_Plan.html">组件管理与交互</a>
     <a href="LinWidget_Protocol.html">组件通信协议</a>
 </nav>
 
 <header class="doc-head">
   <h1>LinDesk 产品介绍</h1>
   <div class="meta">
-    <span>定位：Windows 桌面增强工具</span>
-    <span>更新：2026-11-02</span>
-    <span>依据：当前代码（src 只读盘点）</span>
+    <span>定位：Windows 现代化桌面增强系统</span>
+    <span>版本：v2.1.1</span>
+    <span>更新时间：2026-11-22</span>
   </div>
 </header>
 
 <section>
   <h2>1. 产品定位</h2>
-  <p><strong>LinDesk 是一个运行在 Windows 桌面上的增强层工具</strong>：在不替换系统桌面的前提下，为桌面提供更现代的图标管理、可定制的收纳容器（LinBox）和基于 HTML 的桌面小组件（LinWidget）体系。组件系统以独立运行时形态交付，主程序可脱离组件功能独立运行，用户按需经 LinDesk 安装/启用。</p>
+  <p><strong>LinDesk 是一款运行在 Windows 桌面上的现代化增强底座</strong>。在不替换系统桌面的前提下，为桌面提供高性能图标管理、可定制的收纳容器、基于现代网页技术的桌面小组件体系以及二合一动态壁纸工坊。组件系统以独立运行时形态交付，主程序可脱离组件功能完全独立运行，用户可按需安装启用。</p>
   <ul>
-    <li>桌面图标：网格对齐 / 自由摆放、自动排列、自然排序（数字与中文拼音）、多档视图、DPI 自适应。</li>
-    <li>收纳盒：把桌面文件收纳进可自定义的卡片容器；可映射真实文件夹，文件变化实时同步。</li>
-    <li>HTML 小组件：时钟、便签、待办、系统监控、壁纸等组件直接渲染在桌面上，可置于图标层下方或上方。</li>
+    <li>桌面图标管理：网格对齐、自由摆放、自动排列、自然排序、多档视图与多比例高清屏幕自适应。</li>
+    <li>收纳容器：把桌面文件收纳进可自定义的卡片容器，支持映射真实物理文件夹并实时同步目录变动。</li>
+    <li>现代网页小组件：时钟、便签、待办、系统监视、动态壁纸等组件直接渲染在桌面上，置于图标层下方并支持自由缩放平移。</li>
+    <li>壁纸工坊：独立大窗口沉浸式单页应用，提供十六比九物理画板、流式画廊、作者参数表单与宿主通用外挂控制项。</li>
   </ul>
 </section>
 
@@ -98,42 +99,51 @@
 
   <h3>2.1 桌面图标管理</h3>
   <ul>
-    <li>布局：网格对齐与自由位置两种模式，自动排列（按分类稳定排序）；视图切换时位置按比例重映射。</li>
-    <li>排序：自然排序（<code>file1, file2, file10</code>）、按名称/大小/类型/修改时间、分类排序（系统、文件夹、应用、文档）；文件夹优先、隐藏/系统文件置后。</li>
-    <li>视图：6 档图标尺寸（小/中/大/超大等），间隔可调，DPI 变化自动重排。</li>
-    <li>系统图标：我的电脑、回收站等特殊图标可显示/隐藏管理（注册表监听自动刷新）。</li>
-    <li>交互：框选、Ctrl/Shift 多选、重命名、剪切/复制/粘贴、拖放（含外部文件拖入建快捷方式）、双击隐藏图标、右键系统菜单扩展。</li>
-    <li>图标获取：快捷方式/应用/文件夹分级提取（Shell API + 256 高清缩略图）；微软商店应用（UWP/MSIX）图标兼容；图标缓存 LRU 上限管理，文件变化按前缀失效。</li>
-    <li>显示名覆盖：WPS 云盘等特定目录在 UI 显示为自定义名称（中/英分语言），不改物理文件名。</li>
+    <li>布局：网格对齐与自由位置两种模式，自动排列按分类稳定排序，视图切换时位置按比例重映射。</li>
+    <li>排序：自然排序、按名称、按大小、按类型、按修改时间或分类排序，文件夹优先，隐藏与系统文件置后。</li>
+    <li>视图：6 档图标尺寸，间距可调，高分辨率缩放变化自动重排。</li>
+    <li>系统图标：此电脑、回收站等特殊图标可自定义显示或隐藏，监听系统注册表自动刷新。</li>
+    <li>交互：框选、组合键多选、行内重命名、剪切、复制、粘贴、外部文件拖入建快捷方式、双击空白隐藏桌面图标以及右键原生菜单集成。</li>
+    <li>图标缓存管线：快捷方式与应用分级提取；微软商店应用兼容提取；内存缓存单例共享，磁盘哈希缓存毫秒级直读，后台异步工作线程解码大图与缩略图后平滑淡入。</li>
+    <li>显示名覆盖：特定云盘与网络目录在界面显示为自定义名称，不改变磁盘物理文件名。</li>
   </ul>
 
-  <h3>2.2 收纳盒（LinBox）</h3>
+  <h3>2.2 收纳容器 LinBox</h3>
   <ul>
-    <li>自建容器：自定义标题、颜色、透明度、毛玻璃效果、折叠。</li>
-    <li>映射文件夹：把任意本地文件夹"装进"桌面盒子，目录变化（增删改）实时同步。</li>
-    <li>拖放收纳：桌面图标拖入盒子；盒子内项目支持打开、重命名、删除、多选拖拽。</li>
-    <li>布局持久化：盒子位置、大小、成员列表保存并恢复（<code>data.dat</code>，Debug 用 <code>data.json</code>）。</li>
+    <li>自建容器：自定义标题、背景颜色、透明度、毛玻璃模糊效果以及平滑高度折叠。</li>
+    <li>映射文件夹：将本地任意文件夹映射进桌面盒子，文件增删改实时双向同步。</li>
+    <li>拖放收纳：桌面图标自由拖入盒子，盒子内项目支持打开、重命名、删除与多选拖拽。</li>
+    <li>磁吸与防溢出：支持 12 像素盒子间磁吸贴合与屏幕边缘吸附，折叠状态鼠标悬停自动平滑展开。</li>
+    <li>布局持久化：容器位置、大小、折叠状态与成员列表自动保存并在启动时无缝恢复。</li>
   </ul>
 
-  <h3>2.3 HTML 组件与动态壁纸系统（LinWidget 2.0 纯 Web 原生架构）</h3>
+  <h3>2.3 网页组件与动态壁纸系统 LinWidget</h3>
   <ul>
-    <li>独立运行时与按需装载：组件系统为独立动态库 <code>LinWidgetRuntime.dll</code>，经设置中心或安装器<strong>安装 / 卸载 / 启用</strong>，主程序脱离组件系统可完全独立运行。</li>
-    <li>统一包规范与彻底物理分流：统一 <code>.lw</code> 压缩包规范，安装器（<code>WidgetPackage::installPackage</code>）自动依据 <code>manifest.json</code> 中的 <code>type: "widget" | "wallpaper"</code> 分流归档至专属目录 <code>LinWidgets/&lt;id&gt;</code> 与 <code>LinWallpapers/&lt;id&gt;</code>，实现两类资产彻底物理隔离。</li>
-    <li>标准现代 <code>window.LinDesk</code> 原生扩展：摈弃繁冗私有 RPC，数据直用 <code>localStorage</code>，网络直用 <code>fetch</code>；宿主仅注入 <code>system</code>（硬件快照与 1000ms 周期推送）、<code>shell</code>（目录安全定位与外部 URL 打开）、<code>widget</code>（容器关闭/尺寸设置）与 <code>wallpaper</code>（工坊参数监听）。</li>
-    <li>壁纸工坊 (LinDesk Hub) 与 16:9 画板：提供独立 1120×720 Fluent 悬浮工坊窗口，桌面右键一键呼出，具备 16:9 实时物理画板、桌面图标透视浮层与声明式 properties 动态调参控件。</li>
-    <li>极客独立开发工作流：任何普通前端开发者双击 <code>index.html</code> 即可在独立浏览器调试排版；源码文件夹直接放入目录即热识别生效；桌面小组件右键菜单一键呼出 Chromium F12 DevTools 调试窗口；按键支持 <kbd>Ctrl</kbd>+<kbd>R</kbd> 与 <kbd>F5</kbd> 热重载刷新。</li>
-    <li>物理级安全沙箱与硬拦截：<code>LinDesk.shell.openPath</code> 建立底层物理拦截黑名单，严禁唤起 <code>.exe/.bat/.cmd/.ps1/.vbs/.msi</code> 等任何可执行文件与脚本；<code>openUrl</code> 严格限制 <code>http://</code> 与 <code>https://</code>；本地资源加载严格阻断 <code>../../</code> 目录穿越。</li>
-    <li>正交元数据模型与多媒体流式协议：壁纸解耦为 <code>wallpaperType: "web" | "video" | "picture"</code> 与 <code>interactive: true | false</code>；外部大体积视频通过 <code>linwidget://media?path=</code> 流式高速播放。</li>
-    <li>持久化与向后兼容：布局位置/大小/层级保存到 <code>registry.json</code>，重启无缝恢复；兼容保留 <code>window.chrome.webview</code> 桥接对象，旧组件无缝向下兼容。</li>
+    <li>独立运行时与按需装载：组件系统封装为独立动态库，经设置中心或安装器安装、卸载与启用，主程序脱离组件系统可完全独立运行。</li>
+    <li>统一包规范与物理分流：统一专属包规范，安装器依据清单文件中的类型声明自动分流归档至小组件或壁纸专属目录，实现物理隔离。</li>
+    <li>极简原生扩展注入：数据使用本地存储，网络使用通用请求接口；宿主仅注入硬件指标快照与订阅、目录安全定位、容器控制与工坊参数监听接口。</li>
+    <li>SysMonitor Pro 系统监控重构：模块化展示处理器、内存、显卡、磁盘、网络与电池指标；针对台式机无电池场景自适应隐藏卡片与胶囊；配置面板直观卡片化，即选即生效，全链路轻重分流消抖消除界面跳动。</li>
+    <li>极客独立开发工作流：前端开发者在本地直接双击网页文件即可在主流浏览器中调试排版；源码文件夹放入目录即热识别生效；桌面小组件右键一键呼出 Chromium 开发者工具；支持快捷键无缓存热重载。</li>
+    <li>物理级安全沙箱与硬拦截：系统定位接口建立底层物理拦截黑名单，严禁唤起各类可执行文件与脚本；严格限制通用网页协议；本地资源加载严格阻断上级目录穿越。</li>
+    <li>正交元数据模型与多媒体流式协议：壁纸类型与交互性正交解耦；外部大体积视频通过流式协议高速播放，无需磁盘拷贝即可流畅渲染。</li>
   </ul>
 
-  <h3>2.4 系统集成与更新维护</h3>
+  <h3>2.4 LinDesk Hub 纯前端工坊与管理中心</h3>
   <ul>
-    <li>桌面文件实时监控：外部新建/删除/重命名文件即时反映到桌面（基于 Windows Shell 通知 + 目录监控）。</li>
-    <li>系统右键菜单：集成原生资源管理器菜单（打开、属性、删除等），支持排除项管理。</li>
-    <li>自动更新：GitHub Release 通道，按系统位数（x86/x64）自动匹配安装包下载安装；双架构安装包均发布。</li>
-    <li>日志与崩溃：spdlog 分级滚动日志 + 崩溃转储（<code>logs/crash/</code>），便于问题定位。</li>
-    <li>设置界面与调试面板：图标规则、组件管理与运行时安装、更新检查、渲染调试。</li>
+    <li>纯前端单页架构：统一采用 React 18、TypeScript、Vite、Tailwind CSS 与 Lucide 图标库，基于标准规范构建现代化轻量界面。</li>
+    <li>Master-Detail 壁纸工坊：左侧集成搜索与流式画廊，支持本地壁纸拖拽导入；右侧配置十六比九实时物理画板、桌面图标透视浮层、作者专属动态属性表单与宿主通用外挂控制项。</li>
+    <li>桌面组件中心：提供小组件启闭、状态监控、卡片列表管理与脚手架创建。</li>
+    <li>能效状态机与智能休眠：支持交流供电 60 帧率渲染、电池供电 30 帧率降频运行、前台独占 3D 游戏 0% 零负载挂起与锁屏智能休眠。</li>
+    <li>开发者控制台：提供底层进程间通信报文实时监控与运行日志控制台。</li>
+  </ul>
+
+  <h3>2.5 系统集成与自动化发版</h3>
+  <ul>
+    <li>桌面文件实时监控：外部新建、删除、重命名文件通过系统通知与目录监控即时反映到桌面。</li>
+    <li>系统右键菜单：集成原生资源管理器菜单，支持排除项管理与现代菜单宿主进程隔离。</li>
+    <li>WinUI 3 原生设置中心：严格遵循浅色模式表面色彩层级与排版规范，弹窗统一为专用交互控件。</li>
+    <li>全自动化发版闭环：依托统一发布脚本串联多语言编译、Release 双架构编译、依赖自动部署、架构机器码校验、打包、哈希计算与 GitHub Release 产物发布。</li>
+    <li>日志与崩溃转储：统一滚动日志输出与崩溃转储捕获，便于快速定位异常。</li>
   </ul>
 </section>
 
@@ -143,32 +153,31 @@
   <table>
     <colgroup><col style="width:26%"><col style="width:74%"></colgroup>
     <tr><th>技术</th><th>用途</th></tr>
-    <tr><td>C++ / Qt Widgets</td><td>主程序框架、桌面视图（ListView）、UI、信号槽体系。</td></tr>
-    <tr><td>CEF（Chromium 离屏渲染）</td><td>LinWidget 组件渲染引擎（OSR 帧缓冲 + QPainter 统一合成）。</td></tr>
-    <tr><td>LinWidgetRuntime.dll</td><td>组件系统独立运行时，经 RuntimeInstaller 安装、动态加载（<code>LoadLibrary</code> + 导出函数桥）。</td></tr>
-    <tr><td>Windows Shell API</td><td>系统图标提取、商店应用图标、右键菜单、Shell 通知（SHChangeNotify）、特殊文件夹。</td></tr>
-    <tr><td>spdlog / CrashHandler</td><td>滚动日志与崩溃转储。</td></tr>
-    <tr><td>Qt Network（OpenSSL）</td><td>GitHub 更新检查与安装包下载（随包部署 OpenSSL DLL）。</td></tr>
-    <tr><td>Inno Setup / GitHub API</td><td>x86/x64 双架构安装包打包与 Release 发布。</td></tr>
-    <tr><td>JSON / INI</td><td>组件包清单、消息协议、配置持久化。</td></tr>
+    <tr><td>C++20 / Qt 5 Widgets</td><td>主程序框架、桌面视图、盒子容器、UI 界面与信号槽机制。</td></tr>
+    <tr><td>Chromium Embedded Framework</td><td>LinWidget 组件与壁纸渲染引擎，离屏渲染帧缓冲与主界面统一图层合成。</td></tr>
+    <tr><td>React 18 / TypeScript / Vite</td><td>LinDesk Hub 纯前端单页应用、壁纸工坊、组件中心与能效控制台。</td></tr>
+    <tr><td>Tailwind CSS / Lucide Icons</td><td>LinDesk Hub 现代前端样式系统与图标库。</td></tr>
+    <tr><td>Windows Shell API / Win32</td><td>系统图标提取、右键菜单、系统变动通知、电源状态探测与 WorkerW 桌面嵌入。</td></tr>
+    <tr><td>spdlog / MiniDumpWriteDump</td><td>滚动日志与异常崩溃转储文件生成。</td></tr>
+    <tr><td>Inno Setup / Python 自动化脚本</td><td>x86 与 x64 双架构安装程序打包与版本发布全自动闭环。</td></tr>
   </table>
   </div>
 </section>
 
 <section>
   <h2>4. 架构概览</h2>
-  <p>桌面渲染采用<strong>单条 QPainter 绘制管线</strong>（避免原生子窗口的 HWND 层级遮挡问题）：</p>
+  <p>桌面渲染采用<strong>单条统一绘制管线</strong>，避免原生子窗口的窗口句柄层级遮挡问题：</p>
   <ul>
-    <li>底层：系统静态壁纸 / 壁纸组件帧（视频或图片，默认 ListView 背景大小）。</li>
-    <li>中层：CEF OSR 组件画布（每个组件独立 OSR 实例，帧按图层合成）。</li>
-    <li>上层：桌面图标与收纳盒（ListView / LinBox）。</li>
+    <li>底层：系统静态壁纸或全屏动态壁纸离屏渲染帧，填满整个桌面工作区。</li>
+    <li>中层：组件画布，每个网页组件独立维护离屏渲染实例，图像按图层有序混流。</li>
+    <li>上层：桌面图标与收纳盒，在顶层统一绘制。</li>
   </ul>
-  <p>组件系统与主程序通过<strong>独立运行时 DLL 与导出函数桥</strong>集成，主程序可脱离运行；组件与运行时的通信走统一消息协议，包括设置变更、系统信息、存储与实例管理；布局与注册表等逻辑为纯 C++ 层，与渲染引擎无关。架构细节见 <a href="LinDesk_Architecture_Guide.html">架构指南</a>，文档体系见 <a href="LinDesk_Docs_Index.html">文档中心</a>。</p>
-  <p class="note"><strong>当前状态：</strong>WebView2 已彻底移除，旧组件经 <code>chrome.webview</code> 兼容桥运行；CEF OSR 渲染、消息桥、输入路由、组件系统独立运行时安装与卸载、壁纸组件、日志与崩溃、双架构发布均已落地；组件能力全量直通，不再受虚构权限沙箱限制。console 日志捕获、崩溃自动恢复、组件市场等见<a href="LinDesk_Widget_Platform_Plan.html">组件系统方案</a>。</p>
+  <p>组件系统与主程序通过独立运行时动态库与导出函数桥集成，主程序可脱离组件系统稳定运行；LinDesk Hub 作为独立前端单页应用由宿主窗口承载并通过轻量通信桥与底座协同。架构细节参见架构指南，文档中心参见文档索引。</p>
+  <p class="note"><strong>当前状态：</strong>旧有过渡方案已彻底移除，离屏渲染、消息桥、输入路由、独立运行时按需加载、纯前端 Hub 工坊、智能能效状态机、SysMonitor Pro 体验重构以及双架构自动化发版均已全量落地稳定运行。</p>
 </section>
 
 <footer class="doc-foot" style="margin-top:48px;padding-top:14px;border-top:1px solid var(--line-soft);color:var(--text-sub);font-size:13px;">
-  本介绍由代码只读盘点生成，未修改任何代码；产品定位描述可随产品决策调整。
+  本介绍由工程实际代码盘点生成，版本状态随工程演进持续维护。
 </footer>
 
 </div>

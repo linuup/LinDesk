@@ -125,6 +125,11 @@ public:
      * 批量移动文件
      */
     static bool MoveFiles(const QStringList& filePaths, const QString& destDir);
+
+    /**
+     * 通过 Windows Shell IFileOperation 重命名文件或文件夹
+     */
+    static bool RenameItem(const QString& oldPath, const QString& newFileName, HWND ownerHwnd = nullptr, QString* errorMessage = nullptr);
     
     /**
      * 判断路径是文件还是目录，无效返回0，文件返回1，文件夹返回2
@@ -154,6 +159,7 @@ public:
     static HWND FindDesktop();
     
     static HBITMAP GetShellThumbnail(const QString& path, int width, int height);
+    static HBITMAP GetShellThumbnailOnly(const QString& path, int width, int height);
     
     /**
     * @brief 获取桌面所有图标位置及名称

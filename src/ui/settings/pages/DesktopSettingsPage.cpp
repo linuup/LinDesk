@@ -706,7 +706,7 @@ void DesktopSettingsPage::initUI()
     QVBoxLayout* hubLayout = new QVBoxLayout(hubPanel);
     hubLayout->setContentsMargins(20, 16, 20, 16);
     hubLayout->setSpacing(0);
-    hubLayout->addWidget(createCardTitle(tr("Live Wallpaper & Studio (LinDesk Hub)"), hubPanel));
+    hubLayout->addWidget(createCardTitle(tr("LinDesk Hub"), hubPanel));
     hubLayout->addSpacing(10);
 
     QWidget* hubRow = new QWidget(hubPanel);

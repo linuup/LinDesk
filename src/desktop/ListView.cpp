@@ -900,6 +900,7 @@ void ListView::initialize()
     context.showHiddenFiles     = m_showHiddenFiles;
     context.getBoxId = [this](const QString& path) { return getBoxIdForItem(path); };
 
+    m_itemStates.reserve(static_cast<int>(allDatas.size()));
     for (const auto& data : allDatas) {
         DesktopRootItemState state;
         initDesktopRootItemModel(state.model, data, context);
@@ -912,8 +913,8 @@ void ListView::initialize()
             ? nativePos
             : QPoint(0, 0);
         m_itemStates.push_back(state);
-        markDesktopStateIndexDirty();
     }
+    markDesktopStateIndexDirty();
 
 
     // --- Compact Native Layout Algorithm (Fill the gaps) ---
@@ -959,26 +960,35 @@ void ListView::initialize()
         return pa.y() < pb.y();
     });
 
-    qDebug() << "=== Compacted Native Layout (Model) ===";
+    const bool debugLog = LogManager::isDebugEnabled();
+    if (debugLog) {
+        qDebug() << "=== Compacted Native Layout (Model) ===";
+    }
     for (int i = 0; i < startupItemsWithNativePos.size() && i < nativeSlots.size(); ++i) {
         startupItemsWithNativePos[i]->model.position = nativeSlots[i];
-        qDebug() << QString("Model item(%1) compacted to Position:(%2, %3) - Name: %4")
-                    .arg(i)
-                    .arg(nativeSlots[i].x())
-                    .arg(nativeSlots[i].y())
-                    .arg(startupItemsWithNativePos[i]->model.itemData.fullName());
+        if (debugLog) {
+            qDebug() << QString("Model item(%1) compacted to Position:(%2, %3) - Name: %4")
+                        .arg(i)
+                        .arg(nativeSlots[i].x())
+                        .arg(nativeSlots[i].y())
+                        .arg(startupItemsWithNativePos[i]->model.itemData.fullName());
+        }
     }
 
     for (DesktopRootItemState* state : startupItemsWithoutNativePos) {
         if (!state) continue;
         const QPoint generatedPos = generateItemPosition();
         state->model.position = generatedPos;
-        qDebug() << QString("Deferred model item placed at Position:(%1, %2) - Name: %3")
-                    .arg(generatedPos.x())
-                    .arg(generatedPos.y())
-                    .arg(state->model.itemData.fullName());
+        if (debugLog) {
+            qDebug() << QString("Deferred model item placed at Position:(%1, %2) - Name: %3")
+                        .arg(generatedPos.x())
+                        .arg(generatedPos.y())
+                        .arg(state->model.itemData.fullName());
+        }
     }
-    qDebug() << "======================================";
+    if (debugLog) {
+        qDebug() << "======================================";
+    }
     updateAllItemRenderData();
 }
 
@@ -1406,6 +1416,10 @@ bool ListView::refreshDesktopModelItemPath(const QString& oldPath, const QString
 
     const QString oldNormalizedPath = normalizeDesktopItemPath(state->model.filePath);
     const ListItemData data = DesktopItemLoader().loadItem(newPath);
+    if (data.filePath().isEmpty()) {
+        qWarning() << "[ListView] Failed to reload renamed item, preserving existing state:" << newPath;
+        return false;
+    }
 
     DesktopRootItemModel updatedModel;
     initDesktopRootItemModel(updatedModel, data, currentDesktopItemInitContext());
@@ -1488,6 +1502,10 @@ bool ListView::refreshBoxModelItemPath(LinBox* box, const QString& oldPath, cons
 
     const QString oldNormalizedPath = normalizeDesktopItemPath(state->model.filePath);
     const ListItemData data = DesktopItemLoader().loadItem(newPath);
+    if (data.filePath().isEmpty()) {
+        qWarning() << "[ListView] Failed to reload renamed box item, preserving existing state:" << newPath;
+        return false;
+    }
     DesktopRootItemModel updatedModel;
     initDesktopRootItemModel(updatedModel, data, currentDesktopItemInitContext());
     updatedModel.layoutMode = state->model.layoutMode;
@@ -1578,6 +1596,11 @@ QString ListView::normalizeDesktopItemPath(const QString& filePath)
     }
 
     QString normalized = QDir::toNativeSeparators(filePath);
+    if (normalized.startsWith(QStringLiteral("\\\\?\\UNC\\"), Qt::CaseInsensitive)) {
+        normalized = QStringLiteral("\\\\") + normalized.mid(8);
+    } else if (normalized.startsWith(QStringLiteral("\\\\?\\"))) {
+        normalized = normalized.mid(4);
+    }
     while (normalized.endsWith('\\')) {
         normalized.chop(1);
     }
@@ -1858,11 +1881,13 @@ QVector<DesktopSnakeGameIcon> ListView::desktopSnakeIcons() const
 
     auto appendIcon = [&icons](const DesktopRootItemState& state) {
         QPixmap pixmap = state.model.renderData.iconPixmap;
-        if (pixmap.isNull() && !state.model.renderData.iconImage.isNull()) {
-            pixmap = QPixmap::fromImage(state.model.renderData.iconImage);
-        }
         if (pixmap.isNull() && !state.model.sourceIcon.isNull()) {
-            pixmap = state.model.sourceIcon.pixmap(QSize(64, 64));
+            // 取源图标中最大的真实帧，交给绘制端按实际尺寸缩小
+            QSize bestSize(64, 64);
+            for (const QSize& sz : state.model.sourceIcon.availableSizes()) {
+                if (sz.width() > bestSize.width()) bestSize = sz;
+            }
+            pixmap = state.model.sourceIcon.pixmap(bestSize);
         }
         if (!pixmap.isNull()) {
             DesktopSnakeGameIcon icon;
@@ -1951,6 +1976,39 @@ void ListView::showTransientTip(const QString& message, int autoHideMs)
     m_infoTip->setText(message);
     const QRect globalRect(mapToGlobal(QPoint(0, 0)), size());
     m_infoTip->showCentered(globalRect, autoHideMs);
+}
+
+void ListView::showTransientTipNear(const QString& message, const QRect& anchorGlobalRect, int autoHideMs)
+{
+    ensureInfoTip();
+    m_infoTip->setText(message);
+    m_infoTip->adjustSize();
+
+    QRect bounds(mapToGlobal(QPoint(0, 0)), size());
+    QScreen* targetScreen = QGuiApplication::screenAt(anchorGlobalRect.center());
+    if (!targetScreen) {
+        targetScreen = screen();
+    }
+    if (!targetScreen) {
+        targetScreen = QApplication::primaryScreen();
+    }
+    if (targetScreen) {
+        bounds = targetScreen->availableGeometry();
+    }
+
+    const int tipW = m_infoTip->width();
+    const int tipH = m_infoTip->height();
+    int x = anchorGlobalRect.left() + (anchorGlobalRect.width() - tipW) / 2;
+    int y = anchorGlobalRect.bottom() + 8;
+
+    if (y + tipH > bounds.bottom()) {
+        y = anchorGlobalRect.top() - tipH - 8;
+    }
+
+    x = qBound(bounds.left() + 8, x, qMax(bounds.left() + 8, bounds.right() - tipW - 8));
+    y = qBound(bounds.top() + 8, y, qMax(bounds.top() + 8, bounds.bottom() - tipH - 8));
+
+    m_infoTip->showAt(QPoint(x, y), autoHideMs);
 }
 
 

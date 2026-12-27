@@ -1,0 +1,1389 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SysMonitor Pro 控制中心</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-sub: #f1f5f9;
+      --border: #e2e8f0;
+      --border-hover: #cbd5e1;
+      --border-focus: #0284c7;
+      
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #94a3b8;
+      
+      --accent-blue: #0284c7;
+      --accent-blue-hover: #0369a1;
+      --accent-blue-light: #e0f2fe;
+      --accent-purple: #7c3aed;
+      --accent-emerald: #059669;
+      --accent-amber: #d97706;
+      --accent-teal: #0d9488;
+      --accent-coral: #dc2626;
+
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.06), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.03);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      padding: 24px;
+      padding-bottom: 28px;
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* 顶部导航标题栏 */
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      gap: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .app-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+      border: 1px solid #7dd3fc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-sm);
+      color: #0369a1;
+      font-weight: 800;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .header-title-group h1 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .version-tag {
+      font-size: 10px;
+      padding: 2px 8px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border-radius: 9999px;
+      font-weight: 600;
+      border: 1px solid #bae6fd;
+    }
+
+    .header-desc {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .live-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #047857;
+      font-size: 11.5px;
+      font-weight: 600;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .live-status-pill.updating {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+      transform: scale(1.02);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+
+    .live-status-pill.updating .status-dot {
+      background: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.9); }
+    }
+
+    /* 顶部重置轻量按钮 */
+    .btn-reset {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: var(--text-sub);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-reset:hover {
+      background: #e2e8f0;
+      color: var(--text-main);
+      border-color: #cbd5e1;
+    }
+
+    .btn-reset:active {
+      transform: scale(0.97);
+    }
+
+    .btn-reset svg {
+      width: 13px;
+      height: 13px;
+      stroke: currentColor;
+    }
+
+    /* 网格卡片分区 */
+    .section-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .section-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* 排版形态 5 选 1 可视化卡片 */
+    .layout-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .layout-card {
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 10px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--card-bg);
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .layout-card:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+      transform: translateY(-1px);
+    }
+
+    .layout-card.selected {
+      border-color: var(--accent-blue);
+      background: #f0f9ff;
+      box-shadow: 0 0 0 1px var(--accent-blue), var(--shadow-sm);
+    }
+
+    .layout-icon-box {
+      width: 44px;
+      height: 28px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      border: 1px dashed #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-size: 14px;
+      color: #64748b;
+    }
+
+    .layout-card.selected .layout-icon-box {
+      background: #bae6fd;
+      border-color: #0284c7;
+      border-style: solid;
+      color: #0284c7;
+    }
+
+    .layout-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .layout-card.selected .layout-name {
+      color: #0369a1;
+    }
+
+    .layout-tip {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    /* 模块开关网格 */
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .module-item-card {
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .module-item-card:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    .module-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .module-badge-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: white;
+    }
+
+    .module-info h4 {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .module-info p {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .module-right-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* 未检测到物理电池状态标签 */
+    .not-detected-badge {
+      font-size: 10px;
+      font-weight: 700;
+      color: #dc2626;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    /* 模块不可用置灰态 */
+    .module-item-card.module-disabled {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+      cursor: default;
+    }
+
+    .module-item-card.module-disabled:hover {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+
+    .module-item-card.module-disabled .toggle-switch {
+      pointer-events: none;
+      opacity: 0.45;
+    }
+
+    .module-item-card.module-disabled .toggle-slider {
+      background-color: #e2e8f0 !important;
+      cursor: not-allowed;
+    }
+
+    .module-item-card.module-disabled .module-badge-tag {
+      background: #94a3b8 !important;
+    }
+
+    .module-item-card.module-disabled .module-info h4 {
+      color: #64748b;
+    }
+
+    .module-item-card.module-disabled .module-info p {
+      color: #dc2626;
+      font-weight: 500;
+    }
+
+    /* Switch Toggle 控件 */
+    .toggle-switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #cbd5e1;
+      border-radius: 20px;
+      transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      border-radius: 50%;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background-color: var(--accent-blue);
+    }
+
+    .toggle-switch input:checked + .toggle-slider:before {
+      transform: translateX(16px);
+    }
+
+    /* 滑块与数值设置行 */
+    .param-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .param-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .param-info h4 {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .param-info p {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .param-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .slider-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-box input[type="range"] {
+      -webkit-appearance: none;
+      width: 140px;
+      height: 6px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      outline: none;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .slider-box input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      transition: transform 0.08s ease;
+    }
+
+    .slider-box input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.2);
+    }
+
+    .val-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      min-width: 44px;
+      text-align: center;
+      color: var(--text-main);
+    }
+
+    /* 胶囊单选组 */
+    .pill-group {
+      display: flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 8px;
+      gap: 2px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .pill-opt {
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-sub);
+      transition: all 0.15s ease;
+    }
+
+    .pill-opt.selected {
+      background: #ffffff;
+      color: var(--accent-blue);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* 页面底部自动同步指示栏 */
+    .footer-note {
+      text-align: center;
+      padding-top: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    /* 提示 Toast */
+    .toast-pill {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: #0f172a;
+      color: white;
+      padding: 8px 20px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 200;
+    }
+
+    .toast-pill.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部标题栏与全局操作 -->
+  <header class="header-bar">
+    <div class="header-left">
+      <div class="app-icon">⚡</div>
+      <div class="header-title-group">
+        <h1>SysMonitor Pro 控制中心 <span class="version-tag">PRO 1.5</span></h1>
+        <p class="header-desc">为桌面打造的高精度硬件监视器，实时定制形态、维度与预警策略</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="live-status-pill" id="liveStatusBadge">
+        <span class="status-dot"></span>
+        <span id="liveStatusText">即时生效中</span>
+      </div>
+      <button class="btn-reset" onclick="restoreDefaults()" title="恢复默认出厂参数">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+        <span>恢复默认</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 1. 排版模式 -->
+  <section class="section-card">
+    <div class="section-title-row">
+      <div>
+        <h3 class="section-title">布局排版形态</h3>
+        <p class="section-desc">随桌面窗口自由拉伸或指定为指定排版结构</p>
+      </div>
+    </div>
+    <div class="layout-grid">
+      <div class="layout-card selected" data-view="auto" onclick="selectViewMode('auto')">
+        <div class="layout-icon-box">✦</div>
+        <span class="layout-name">自动自适应</span>
+        <span class="layout-tip">根据尺寸自动适配</span>
+      </div>
+      <div class="layout-card" data-view="capsule" onclick="selectViewMode('capsule')">
+        <div class="layout-icon-box" style="border-radius:14px; height:18px;"></div>
+        <span class="layout-name">灵动横条胶囊</span>
+        <span class="layout-tip">顶部或底部状态栏</span>
+      </div>
+      <div class="layout-card" data-view="standard" onclick="selectViewMode('standard')">
+        <div class="layout-icon-box" style="height:36px;"></div>
+        <span class="layout-name">标准纵向卡片</span>
+        <span class="layout-tip">经典桌面侧栏仪表</span>
+      </div>
+      <div class="layout-card" data-view="wide" onclick="selectViewMode('wide')">
+        <div class="layout-icon-box" style="width:48px; height:24px;"></div>
+        <span class="layout-name">横向双列平铺</span>
+        <span class="layout-tip">宽屏高密度信息总览</span>
+      </div>
+      <div class="layout-card" data-view="compact" onclick="selectViewMode('compact')">
+        <div class="layout-icon-box" style="width:30px; height:26px;"></div>
+        <span class="layout-name">紧凑微型迷你</span>
+        <span class="layout-tip">超小占用轻巧监视</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 硬件监控模块开关 -->
+  <section class="section-card">
+    <div class="section-title-row">
+      <div>
+        <h3 class="section-title">硬件监控维度</h3>
+        <p class="section-desc">按需开启或隐藏指定的硬件监控卡片与胶囊项目</p>
+      </div>
+    </div>
+    <div class="modules-grid">
+      <!-- CPU -->
+      <div class="module-item-card" onclick="toggleCheckbox('showCpu')">
+        <div class="module-left">
+          <span class="module-badge-tag" style="background:var(--accent-blue);">CPU</span>
+          <div class="module-info">
+            <h4>中央处理器</h4>
+            <p>主频 温度 功耗 拓扑</p>
+          </div>
+        </div>
+        <label class="toggle-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="chkCpu" onchange="onModuleChange('showCpu', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <!-- GPU -->
+      <div class="module-item-card" onclick="toggleCheckbox('showGpu')">
+        <div class="module-left">
+          <span class="module-badge-tag" style="background:var(--accent-purple);">GPU</span>
+          <div class="module-info">
+            <h4>图形显示芯片</h4>
+            <p>显存 温度 功耗 引擎</p>
+          </div>
+        </div>
+        <label class="toggle-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="chkGpu" onchange="onModuleChange('showGpu', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <!-- RAM -->
+      <div class="module-item-card" onclick="toggleCheckbox('showRam')">
+        <div class="module-left">
+          <span class="module-badge-tag" style="background:var(--accent-emerald);">RAM</span>
+          <div class="module-info">
+            <h4>物理运行内存</h4>
+            <p>已用 待机 频率 槽位</p>
+          </div>
+        </div>
+        <label class="toggle-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="chkRam" onchange="onModuleChange('showRam', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <!-- DISK -->
+      <div class="module-item-card" onclick="toggleCheckbox('showDisk')">
+        <div class="module-left">
+          <span class="module-badge-tag" style="background:var(--accent-amber);">DISK</span>
+          <div class="module-info">
+            <h4>存储磁盘卷</h4>
+            <p>驱动器 空间 读写速率</p>
+          </div>
+        </div>
+        <label class="toggle-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="chkDisk" onchange="onModuleChange('showDisk', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <!-- NET -->
+      <div class="module-item-card" onclick="toggleCheckbox('showNetwork')">
+        <div class="module-left">
+          <span class="module-badge-tag" style="background:var(--accent-teal);">NET</span>
+          <div class="module-info">
+            <h4>网络适配器</h4>
+            <p>实时上传 下载 波动曲线</p>
+          </div>
+        </div>
+        <label class="toggle-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="chkNet" onchange="onModuleChange('showNetwork', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <!-- BATTERY -->
+      <div class="module-item-card" id="cardModuleBattery" onclick="toggleBatteryCheckbox()">
+        <div class="module-left">
+          <span class="module-badge-tag" id="badgeBatteryTag" style="background:var(--accent-emerald);">BAT</span>
+          <div class="module-info">
+            <h4 id="titleBatteryModule">电池与供电</h4>
+            <p id="descBatteryState">电量 充放状态 续航时间</p>
+          </div>
+        </div>
+        <div class="module-right-ctrl">
+          <span class="not-detected-badge" id="badgeBatteryNotDetected" style="display: none;">未检测到</span>
+          <label class="toggle-switch" onclick="event.stopPropagation()">
+            <input type="checkbox" id="chkBattery" onchange="onModuleChange('showBattery', this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 外观与细节显示 -->
+  <section class="section-card">
+    <div class="section-title-row">
+      <div>
+        <h3 class="section-title">视觉微调与呈现细节</h3>
+        <p class="section-desc">透明度调节与辅助信息展示偏好</p>
+      </div>
+    </div>
+
+    <!-- 不透明度滑块 -->
+    <div class="param-row">
+      <div class="param-info">
+        <h4>面板底色不透明度</h4>
+        <p>支持微透毛玻璃至完全纯色悬浮背景</p>
+      </div>
+      <div class="param-ctrl">
+        <div class="slider-box">
+          <input type="range" id="rngOpacity" min="0" max="100" step="1" value="88"
+                 onpointerdown="onSliderPointerDown()"
+                 onpointerup="onSliderPointerUp()"
+                 ontouchstart="onSliderPointerDown()"
+                 ontouchend="onSliderPointerUp()"
+                 oninput="onOpacityLiveInput(this.value)"
+                 onchange="onOpacityFinalChange(this.value)">
+          <span class="val-badge" id="lblOpacity">88%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 硬件详细型号名称 -->
+    <div class="param-row">
+      <div class="param-info">
+        <h4>显示硬件具体型号</h4>
+        <p>例如展示具体处理器和显卡型号副标题</p>
+      </div>
+      <div class="param-ctrl">
+        <label class="toggle-switch">
+          <input type="checkbox" id="chkDeviceNames" onchange="onDetailSettingChange('showDeviceNames', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 进度条与彩色指示轨 -->
+    <div class="param-row">
+      <div class="param-info">
+        <h4>显示占用率彩色进度条</h4>
+        <p>关闭后界面更清爽纯粹</p>
+      </div>
+      <div class="param-ctrl">
+        <label class="toggle-switch">
+          <input type="checkbox" id="chkProgressBars" onchange="onDetailSettingChange('showProgressBars', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 运行时间统计 -->
+    <div class="param-row">
+      <div class="param-info">
+        <h4>显示系统运行时间徽标</h4>
+        <p>在概览顶部展示累计开机运行时间</p>
+      </div>
+      <div class="param-ctrl">
+        <label class="toggle-switch">
+          <input type="checkbox" id="chkUptime" onchange="onDetailSettingChange('showUptime', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 采样与策略参数 -->
+  <section class="section-card">
+    <div class="section-title-row">
+      <div>
+        <h3 class="section-title">采样策略与告警机制</h3>
+        <p class="section-desc">硬件遥测采样频率与高负载阈值预警</p>
+      </div>
+    </div>
+
+    <!-- 刷新间隔 -->
+    <div class="param-row">
+      <div class="param-info">
+        <h4>数据采样与重绘周期</h4>
+        <p>高频采样更灵敏，低频采样更节能省电</p>
+      </div>
+      <div class="param-ctrl">
+        <div class="pill-group" id="groupRefresh">
+          <span class="pill-opt" data-val="500" onclick="selectInterval('500')">0.5 秒</span>
+          <span class="pill-opt selected" data-val="1000" onclick="selectInterval('1000')">1 秒</span>
+          <span class="pill-opt" data-val="2000" onclick="selectInterval('2000')">2 秒</span>
+          <span class="pill-opt" data-val="5000" onclick="selectInterval('5000')">5 秒</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 运行时间模式 -->
+    <div class="param-row">
+      <div class="param-info">
+        <h4>运行时间统计口径</h4>
+        <p>通电运行时长或任务管理器内核时间</p>
+      </div>
+      <div class="param-ctrl">
+        <div class="pill-group" id="groupUptimeMode">
+          <span class="pill-opt selected" data-val="boot" onclick="selectUptimeMode('boot')">通电时长</span>
+          <span class="pill-opt" data-val="kernel" onclick="selectUptimeMode('kernel')">内核时间</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 告警阈值 -->
+    <div class="param-row">
+      <div class="param-info">
+        <h4>高负载警报阈值</h4>
+        <p>占用率触及该数值时触发动态珊瑚红警示光效</p>
+      </div>
+      <div class="param-ctrl">
+        <div class="slider-box">
+          <input type="range" id="rngOverload" min="60" max="95" step="5" value="85"
+                 onpointerdown="onSliderPointerDown()"
+                 onpointerup="onSliderPointerUp()"
+                 ontouchstart="onSliderPointerDown()"
+                 ontouchend="onSliderPointerUp()"
+                 oninput="onOverloadLiveInput(this.value)"
+                 onchange="onOverloadFinalChange(this.value)">
+          <span class="val-badge" id="lblOverload" style="color:var(--accent-coral);">85%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 页面末尾自动保存提示 -->
+  <div class="footer-note">
+    <span>✦ 所有修改均已即时生效并自动持久化</span>
+  </div>
+
+  <div class="toast-pill" id="toastPill">设置已即时生效</div>
+
+  <script>
+    // 动态提取目标 Widget ID
+    const urlParams = new URLSearchParams(window.location.search);
+    const TARGET_WIDGET_ID = urlParams.get('widgetId') || 'dev:lindesk.sysmonitor';
+    const CLEAN_WIDGET_ID = TARGET_WIDGET_ID.replace(/^(dev|installed):/, '');
+    const STORAGE_KEY = 'lindesk_sysmonitor_settings_v2';
+
+    const DEFAULTS = {
+      viewMode: 'auto',
+      refreshInterval: '1000',
+      panelOpacity: 88,
+      overloadThreshold: 85,
+      uptimeMode: 'boot',
+      showCpu: true,
+      showGpu: true,
+      showRam: true,
+      showDisk: true,
+      showNetwork: true,
+      showBattery: true,
+      showDeviceNames: true,
+      showProgressBars: true,
+      showUptime: true
+    };
+
+    let state = Object.assign({}, DEFAULTS);
+
+    // 物理电池感知状态
+    let hasPhysicalBattery = false;
+
+    // 跨页面即时直连广播通道
+    let syncBroadcastChannel = null;
+    try {
+      syncBroadcastChannel = new BroadcastChannel('lindesk_sysmonitor_sync');
+    } catch (_) {}
+
+    // 滑块防抖交互锁与计时器
+    let isInteractingSlider = false;
+    let sliderInteractionTimer = null;
+    let debounceSaveTimer = null;
+    let streamRafId = null;
+
+    function onSliderPointerDown() {
+      isInteractingSlider = true;
+      if (sliderInteractionTimer) clearTimeout(sliderInteractionTimer);
+    }
+
+    function onSliderPointerUp() {
+      if (sliderInteractionTimer) clearTimeout(sliderInteractionTimer);
+      sliderInteractionTimer = setTimeout(() => {
+        isInteractingSlider = false;
+      }, 350);
+      if (debounceSaveTimer) {
+        clearTimeout(debounceSaveTimer);
+        debounceSaveTimer = null;
+        dispatchPersistSettings();
+      }
+    }
+
+    function markSliderInteraction() {
+      isInteractingSlider = true;
+      if (sliderInteractionTimer) clearTimeout(sliderInteractionTimer);
+      sliderInteractionTimer = setTimeout(() => {
+        isInteractingSlider = false;
+      }, 350);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastPill');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1600);
+    }
+
+    let badgeDebounceTimer = null;
+    function flashSyncBadge() {
+      if (badgeDebounceTimer) return;
+      const badge = document.getElementById('liveStatusBadge');
+      const text = document.getElementById('liveStatusText');
+      if (badge && text) {
+        badge.classList.add('updating');
+        text.textContent = '已同步至桌面';
+        badgeDebounceTimer = setTimeout(() => {
+          badge.classList.remove('updating');
+          text.textContent = '即时生效中';
+          badgeDebounceTimer = null;
+        }, 1200);
+      }
+    }
+
+    // 毫秒级轻量广播（节流无阻塞）
+    function streamSliderSettings() {
+      if (streamRafId) cancelAnimationFrame(streamRafId);
+      streamRafId = requestAnimationFrame(() => {
+        if (syncBroadcastChannel) {
+          try {
+            syncBroadcastChannel.postMessage({
+              type: 'settings_updated',
+              settings: state
+            });
+          } catch (_) {}
+        }
+      });
+    }
+
+    // 重度落盘保存与父级派发（防抖 160ms 执行）
+    function dispatchPersistSettings() {
+      flashSyncBadge();
+
+      // 1. 本地 LocalStorage 持久化，触发同域 storage 监听
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+
+      // 2. 向父级 Hub 派发保存请求（静默持久化，彻底禁止弹窗与全局重刷）
+      try {
+        window.parent.postMessage({
+          type: '__lindesk_save_widget_settings__',
+          widgetId: TARGET_WIDGET_ID,
+          settings: state,
+          silent: true
+        }, '*');
+        if (CLEAN_WIDGET_ID !== TARGET_WIDGET_ID) {
+          window.parent.postMessage({
+            type: '__lindesk_save_widget_settings__',
+            widgetId: CLEAN_WIDGET_ID,
+            settings: state,
+            silent: true
+          }, '*');
+        }
+      } catch (_) {}
+
+      // 3. 尝试通过 desktop storage API 直接保存
+      if (window.desktop && window.desktop.storage && typeof window.desktop.storage.set === 'function') {
+        try {
+          Object.keys(state).forEach(k => {
+            window.desktop.storage.set(k, state[k], 'widget').catch(() => {});
+          });
+        } catch (_) {}
+      }
+
+      // 4. 向 C++ 底座 bridge 派发 save_widget_settings 请求
+      const rpcMsg = {
+        type: 'widget_manager_request',
+        action: 'save_widget_settings',
+        widgetId: TARGET_WIDGET_ID,
+        settings: state
+      };
+
+      try {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', 'linwidget://bridge/postMessage', true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.send(JSON.stringify(rpcMsg));
+      } catch (_) {}
+
+      if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') {
+        try {
+          window.chrome.webview.postMessage(rpcMsg);
+        } catch (_) {}
+      }
+    }
+
+    // 普通控件变更（立即广播并立即持久化）
+    function liveSyncSettings() {
+      streamSliderSettings();
+      dispatchPersistSettings();
+    }
+
+    // 更新物理电池感知与 UI 呈现
+    function updateBatteryCapabilityUI(capability) {
+      hasPhysicalBattery = !!(capability && capability.available);
+      const card = document.getElementById('cardModuleBattery');
+      const chk = document.getElementById('chkBattery');
+      const badge = document.getElementById('badgeBatteryNotDetected');
+      const desc = document.getElementById('descBatteryState');
+
+      if (!hasPhysicalBattery) {
+        // 当前设备未配备物理电池
+        if (card) card.classList.add('module-disabled');
+        if (chk) {
+          chk.checked = false;
+          chk.disabled = true;
+        }
+        if (badge) badge.style.display = 'inline-block';
+        if (desc) desc.textContent = '当前设备未检测到物理电池';
+      } else {
+        // 检测到内置电池
+        if (card) card.classList.remove('module-disabled');
+        if (chk) {
+          chk.disabled = false;
+          chk.checked = !!state.showBattery;
+        }
+        if (badge) badge.style.display = 'none';
+        if (desc) {
+          if (capability && capability.percent >= 0) {
+            const statusTxt = capability.charging ? '正在充电' : (capability.acLineOnline ? '已连接电源' : '电池供电');
+            desc.textContent = `${statusTxt} · ${capability.percent}%`;
+          } else {
+            desc.textContent = '电量 充放状态 续航时间';
+          }
+        }
+      }
+    }
+
+    // 控件状态双向同步
+    function syncUIFromState(skipSliders = false) {
+      // 1. View Mode
+      document.querySelectorAll('.layout-card').forEach(card => {
+        card.classList.toggle('selected', card.getAttribute('data-view') === state.viewMode);
+      });
+
+      // 2. Modules
+      const chkCpu = document.getElementById('chkCpu');
+      const chkGpu = document.getElementById('chkGpu');
+      const chkRam = document.getElementById('chkRam');
+      const chkDisk = document.getElementById('chkDisk');
+      const chkNet = document.getElementById('chkNet');
+      const chkBattery = document.getElementById('chkBattery');
+
+      if (chkCpu) chkCpu.checked = !!state.showCpu;
+      if (chkGpu) chkGpu.checked = !!state.showGpu;
+      if (chkRam) chkRam.checked = !!state.showRam;
+      if (chkDisk) chkDisk.checked = !!state.showDisk;
+      if (chkNet) chkNet.checked = !!state.showNetwork;
+      if (chkBattery && hasPhysicalBattery) chkBattery.checked = !!state.showBattery;
+
+      // 3. Sliders & Badges
+      if (!skipSliders && !isInteractingSlider) {
+        const rngOpacity = document.getElementById('rngOpacity');
+        const lblOpacity = document.getElementById('lblOpacity');
+        if (rngOpacity) rngOpacity.value = state.panelOpacity;
+        if (lblOpacity) lblOpacity.textContent = state.panelOpacity + '%';
+
+        const rngOverload = document.getElementById('rngOverload');
+        const lblOverload = document.getElementById('lblOverload');
+        if (rngOverload) rngOverload.value = state.overloadThreshold;
+        if (lblOverload) lblOverload.textContent = state.overloadThreshold + '%';
+      }
+
+      // 4. Details
+      const chkDeviceNames = document.getElementById('chkDeviceNames');
+      const chkProgressBars = document.getElementById('chkProgressBars');
+      const chkUptime = document.getElementById('chkUptime');
+
+      if (chkDeviceNames) chkDeviceNames.checked = !!state.showDeviceNames;
+      if (chkProgressBars) chkProgressBars.checked = !!state.showProgressBars;
+      if (chkUptime) chkUptime.checked = !!state.showUptime;
+
+      // 5. Pill groups
+      document.querySelectorAll('#groupRefresh .pill-opt').forEach(opt => {
+        opt.classList.toggle('selected', opt.getAttribute('data-val') === String(state.refreshInterval));
+      });
+
+      document.querySelectorAll('#groupUptimeMode .pill-opt').forEach(opt => {
+        opt.classList.toggle('selected', opt.getAttribute('data-val') === state.uptimeMode);
+      });
+    }
+
+    function selectViewMode(mode) {
+      state.viewMode = mode;
+      document.querySelectorAll('.layout-card').forEach(card => {
+        card.classList.toggle('selected', card.getAttribute('data-view') === mode);
+      });
+      liveSyncSettings();
+    }
+
+    function toggleCheckbox(key) {
+      const map = {
+        showCpu: document.getElementById('chkCpu'),
+        showGpu: document.getElementById('chkGpu'),
+        showRam: document.getElementById('chkRam'),
+        showDisk: document.getElementById('chkDisk'),
+        showNetwork: document.getElementById('chkNet'),
+        showBattery: document.getElementById('chkBattery')
+      };
+      const chk = map[key];
+      if (chk) {
+        chk.checked = !chk.checked;
+        state[key] = chk.checked;
+        liveSyncSettings();
+      }
+    }
+
+    function toggleBatteryCheckbox() {
+      if (!hasPhysicalBattery) {
+        showToast('当前设备未检测到内置电池，已自动从桌面隐藏');
+        return;
+      }
+      toggleCheckbox('showBattery');
+    }
+
+    function onModuleChange(key, val) {
+      state[key] = !!val;
+      liveSyncSettings();
+    }
+
+    function onDetailSettingChange(key, val) {
+      state[key] = !!val;
+      liveSyncSettings();
+    }
+
+    function selectInterval(val) {
+      state.refreshInterval = String(val);
+      document.querySelectorAll('#groupRefresh .pill-opt').forEach(opt => {
+        opt.classList.toggle('selected', opt.getAttribute('data-val') === String(val));
+      });
+      liveSyncSettings();
+    }
+
+    function selectUptimeMode(val) {
+      state.uptimeMode = val;
+      document.querySelectorAll('#groupUptimeMode .pill-opt').forEach(opt => {
+        opt.classList.toggle('selected', opt.getAttribute('data-val') === val);
+      });
+      liveSyncSettings();
+    }
+
+    function onOpacityLiveInput(val) {
+      markSliderInteraction();
+      const num = parseInt(val, 10);
+      state.panelOpacity = num;
+      const lbl = document.getElementById('lblOpacity');
+      if (lbl) lbl.textContent = num + '%';
+
+      // 拖动过程中仅进行轻量广播，零网络负担，零弹窗
+      streamSliderSettings();
+
+      if (debounceSaveTimer) clearTimeout(debounceSaveTimer);
+      debounceSaveTimer = setTimeout(() => {
+        debounceSaveTimer = null;
+        dispatchPersistSettings();
+      }, 500);
+    }
+
+    function onOpacityFinalChange(val) {
+      markSliderInteraction();
+      if (debounceSaveTimer) {
+        clearTimeout(debounceSaveTimer);
+        debounceSaveTimer = null;
+      }
+      const num = parseInt(val, 10);
+      state.panelOpacity = num;
+      streamSliderSettings();
+      dispatchPersistSettings();
+    }
+
+    function onOverloadLiveInput(val) {
+      markSliderInteraction();
+      const num = parseInt(val, 10);
+      state.overloadThreshold = num;
+      const lbl = document.getElementById('lblOverload');
+      if (lbl) lbl.textContent = num + '%';
+
+      streamSliderSettings();
+
+      if (debounceSaveTimer) clearTimeout(debounceSaveTimer);
+      debounceSaveTimer = setTimeout(() => {
+        debounceSaveTimer = null;
+        dispatchPersistSettings();
+      }, 500);
+    }
+
+    function onOverloadFinalChange(val) {
+      markSliderInteraction();
+      if (debounceSaveTimer) {
+        clearTimeout(debounceSaveTimer);
+        debounceSaveTimer = null;
+      }
+      const num = parseInt(val, 10);
+      state.overloadThreshold = num;
+      streamSliderSettings();
+      dispatchPersistSettings();
+    }
+
+    function restoreDefaults() {
+      state = Object.assign({}, DEFAULTS);
+      syncUIFromState(false);
+      liveSyncSettings();
+      showToast('已恢复出厂配置并实时同步');
+    }
+
+    function detectHardwareBattery() {
+      // 1. 读取本地遥测缓存
+      try {
+        const cached = localStorage.getItem('lindesk_sysmonitor_hw_battery');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && typeof parsed.available === 'boolean') {
+            updateBatteryCapabilityUI(parsed);
+          }
+        }
+      } catch (_) {}
+
+      // 2. 尝试从底座 bridge 获取系统电池遥测
+      if (window.desktop && window.desktop.systemInfo && typeof window.desktop.systemInfo.battery === 'function') {
+        window.desktop.systemInfo.battery().then(bat => {
+          if (bat && typeof bat === 'object') {
+            updateBatteryCapabilityUI(bat);
+          }
+        }).catch(() => {});
+      } else if (window.desktop && window.desktop.systemInfo && typeof window.desktop.systemInfo.snapshot === 'function') {
+        window.desktop.systemInfo.snapshot().then(snap => {
+          if (snap && snap.battery) {
+            updateBatteryCapabilityUI(snap.battery);
+          }
+        }).catch(() => {});
+      }
+
+      // 3. 监听跨页面广播通道的实时硬件感知消息
+      if (syncBroadcastChannel) {
+        syncBroadcastChannel.addEventListener('message', (event) => {
+          const data = event && event.data;
+          if (data && data.type === 'hardware_capabilities' && data.battery) {
+            updateBatteryCapabilityUI(data.battery);
+          }
+        });
+      }
+    }
+
+    function loadInitialSettings() {
+      // 1. 本地缓存读取
+      try {
+        const local = localStorage.getItem(STORAGE_KEY);
+        if (local) {
+          const parsed = JSON.parse(local);
+          if (parsed && typeof parsed === 'object') {
+            state = Object.assign({}, DEFAULTS, parsed);
+          }
+        }
+      } catch (e) {}
+
+      detectHardwareBattery();
+      syncUIFromState(false);
+
+      // 2. 向父级 Hub 请求当前已存配置
+      try {
+        window.parent.postMessage({
+          type: '__lindesk_get_widget_settings__',
+          widgetId: TARGET_WIDGET_ID
+        }, '*');
+      } catch (_) {}
+
+      // 3. 尝试从 desktop storage 读取已持久化配置
+      if (window.desktop && window.desktop.storage && typeof window.desktop.storage.all === 'function') {
+        window.desktop.storage.all('widget').then(saved => {
+          if (saved && typeof saved === 'object' && Object.keys(saved).length > 0) {
+            if (isInteractingSlider) {
+              saved.panelOpacity = state.panelOpacity;
+              saved.overloadThreshold = state.overloadThreshold;
+            }
+            state = Object.assign({}, DEFAULTS, saved);
+            syncUIFromState(isInteractingSlider);
+          }
+        }).catch(() => {});
+      }
+
+      // 4. 监听来自父级或后端的配置下发，拖动中禁止异步回声覆盖
+      window.addEventListener('message', (event) => {
+        const data = event && event.data;
+        if (!data || typeof data !== 'object') return;
+
+        if (data.type === 'hardware_capabilities' && data.battery) {
+          updateBatteryCapabilityUI(data.battery);
+          return;
+        }
+
+        if (data.type === '__lindesk_init_widget_settings__' ||
+            data.type === '__lindesk_settings_save_success__' ||
+            data.type === 'settings_updated' ||
+            data.type === 'settings_changed') {
+          const incoming = data.settings || (data.widget && data.widget.settingsValues);
+          if (incoming && typeof incoming === 'object') {
+            if (isInteractingSlider) {
+              incoming.panelOpacity = state.panelOpacity;
+              incoming.overloadThreshold = state.overloadThreshold;
+            }
+            state = Object.assign({}, DEFAULTS, incoming);
+            syncUIFromState(isInteractingSlider);
+          }
+        } else if (data.action === 'info' && data.widget && data.widget.settingsValues) {
+          const incoming = data.widget.settingsValues;
+          if (isInteractingSlider) {
+            incoming.panelOpacity = state.panelOpacity;
+            incoming.overloadThreshold = state.overloadThreshold;
+          }
+          state = Object.assign({}, DEFAULTS, incoming);
+          syncUIFromState(isInteractingSlider);
+        } else if (data.settings && typeof data.settings === 'object') {
+          const incoming = data.settings;
+          if (isInteractingSlider) {
+            incoming.panelOpacity = state.panelOpacity;
+            incoming.overloadThreshold = state.overloadThreshold;
+          }
+          state = Object.assign({}, DEFAULTS, incoming);
+          syncUIFromState(isInteractingSlider);
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', loadInitialSettings);
+  </script>
+</body>
+</html>

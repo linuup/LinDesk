@@ -27,15 +27,8 @@ export const Header: React.FC<HeaderProps> = ({
   const controlsRef = useRef<HTMLDivElement | null>(null);
 
   const reportInteractiveRects = useCallback(() => {
-    if (hasModalOpen) {
-      ipc.send('set_titlebar_rects', {
-        rects: [{ x: 0, y: 0, width: window.innerWidth || 1920, height: 44 }]
-      });
-      return;
-    }
-
     const rects: Array<{ x: number; y: number; width: number; height: number }> = [];
-    if (navRef.current) {
+    if (!hasModalOpen && navRef.current) {
       const r = navRef.current.getBoundingClientRect();
       rects.push({
         x: Math.floor(r.left) - 4,
@@ -91,9 +84,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className={`w-full h-11 bg-white/95 dark:bg-[#0f1422] border-b border-slate-200/90 dark:border-slate-800/90 flex items-center justify-between select-none z-40 sticky top-0 backdrop-blur-md transition-colors ${
-      hasModalOpen ? 'pointer-events-none' : ''
-    }`}>
+    <header className="w-full h-11 bg-white/95 dark:bg-[#0f1422] border-b border-slate-200/90 dark:border-slate-800/90 flex items-center justify-between select-none z-40 sticky top-0 backdrop-blur-md transition-colors">
       {/* Left: Brand Identity + Left-aligned Tabs */}
       <div className="flex items-center h-full">
         {/* Brand Area (Native HTCAPTION Drag Area) */}
@@ -178,9 +169,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Right: Theme Switcher + Native Windows 11 Caption Buttons */}
       <div
         ref={controlsRef}
-        className={`flex items-center h-full transition-opacity duration-150 ${
-          hasModalOpen ? 'pointer-events-none opacity-40' : ''
-        }`}
+        className="flex items-center h-full transition-opacity duration-150"
       >
         {/* Theme Toggle Button (☀️ / 🌙) */}
         <button
