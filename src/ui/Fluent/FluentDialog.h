@@ -4,6 +4,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QScrollArea>
 #include <functional>
 #include <QVector>
 #include <QPropertyAnimation>
@@ -36,6 +37,7 @@ public:
     // Configuration
     void setDialogTitle(const QString& title);
     void setMessage(const QString& msg);
+    void setCardWidthRange(int minWidth, int maxWidth);
     QVBoxLayout* contentLayout() const;
     void addActionButton(const QString& text, ActionType type, std::function<void()> callback = nullptr);
     void keepOpenOnce();
@@ -66,8 +68,11 @@ private:
     void syncDialogGeometry();
 
     QWidget* m_contentWidget = nullptr;   // Centered ContentDialog card
-    QVBoxLayout* m_cardLayout = nullptr;  // Card outer layout (body + footer)
-    QVBoxLayout* m_bodyLayout = nullptr;  // Padded body layout (title, message, custom widgets)
+    QVBoxLayout* m_cardLayout = nullptr;  // Card outer layout (header + scroll body + footer)
+    QWidget* m_headerWidget = nullptr;    // Pinned top header with title
+    QScrollArea* m_bodyScrollArea = nullptr; // Scrollable middle body area
+    QWidget* m_bodyContainer = nullptr;   // Container inside scroll area
+    QVBoxLayout* m_bodyLayout = nullptr;  // Padded body layout (message, custom widgets)
     QWidget* m_footerWidget = nullptr;    // Bottom #f3f3f3 command bar
     QHBoxLayout* m_buttonLayout = nullptr;// Horizontal button row
     QVBoxLayout* m_outerLayout = nullptr; // Top-level dialog layout
@@ -75,6 +80,8 @@ private:
     QLabel* m_titleLabel = nullptr;
     QLabel* m_messageLabel = nullptr;
     QVector<ActionInfo> m_actions;
+    int m_minCardWidth = 368;
+    int m_maxCardWidth = 480;
     bool m_keepOpenOnce = false;
     bool m_dragging = false;
     QPoint m_dragOffset;

@@ -132,13 +132,13 @@ bool UpdateChecker::parseUpdateInfo(const QByteArray& data, UpdateInfo& info, QS
     const bool isPrerelease = object.value(QStringLiteral("prerelease")).toBool(false);
     info.channel = isPrerelease ? QStringLiteral("prerelease") : QStringLiteral("stable");
 
-    info.notes = object.value(QStringLiteral("body")).toString();
+    const QString rawBody = object.value(QStringLiteral("body")).toString();
     info.publishedAt = object.value(QStringLiteral("published_at")).toString();
 
     static const QRegularExpression minVerRegex(
         QStringLiteral(R"(min(?:SupportedVersion)?[:\s=]+v?([0-9]+\.[0-9]+(?:\.[0-9]+)?))"),
         QRegularExpression::CaseInsensitiveOption);
-    const auto matchMin = minVerRegex.match(info.notes);
+    const auto matchMin = minVerRegex.match(rawBody);
     if (matchMin.hasMatch()) {
         info.minSupportedVersion = matchMin.captured(1);
     } else {
@@ -179,11 +179,19 @@ bool UpdateChecker::parseUpdateInfo(const QByteArray& data, UpdateInfo& info, QS
 
     if (info.sha256.isEmpty()) {
         static const QRegularExpression shaRegex(QStringLiteral(R"(\b([a-fA-F0-9]{64})\b)"));
-        const auto matchSha = shaRegex.match(info.notes);
+        const auto matchSha = shaRegex.match(rawBody);
         if (matchSha.hasMatch()) {
             info.sha256 = matchSha.captured(1).toLower();
         }
     }
+
+    static const QRegularExpression checksumSectionRegex(
+        QStringLiteral(R"(^\s*#{2,4}\s*Checksum\b[\s\S]*$)"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::MultilineOption);
+    QString displayNotes = rawBody;
+    displayNotes.remove(checksumSectionRegex);
+    displayNotes = displayNotes.trimmed();
+    info.notes = displayNotes.isEmpty() ? rawBody.trimmed() : displayNotes;
 
     if (info.version.isEmpty() || info.channel.isEmpty() || info.url.isEmpty() ||
         info.notes.isEmpty() || info.publishedAt.isEmpty()) {

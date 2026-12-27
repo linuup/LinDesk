@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QApplication>
 #include <QScreen>
+#include <QScrollBar>
 
 FluentDialog::FluentDialog(QWidget* parent) : QDialog(parent) {
     setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
@@ -48,21 +49,51 @@ void FluentDialog::setupUi() {
     m_cardLayout->setContentsMargins(1, 1, 1, 1);
     m_cardLayout->setSpacing(0);
 
-    // WinUI 3 ContentDialog DialogSpace (ContentDialogPadding: 24, 24, 24, 24)
-    QWidget* bodyContainer = new QWidget(m_contentWidget);
-    bodyContainer->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
-    m_bodyLayout = new QVBoxLayout(bodyContainer);
-    m_bodyLayout->setContentsMargins(24, 24, 24, 24);
-    m_bodyLayout->setSpacing(12); // ContentDialogTitleMargin: 0, 0, 0, 12
+    // WinUI 3 ContentDialog pinned header (title stays visible while body scrolls)
+    m_headerWidget = new QWidget(m_contentWidget);
+    m_headerWidget->setObjectName("fluentDialogHeader");
+    m_headerWidget->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+    QVBoxLayout* headerLayout = new QVBoxLayout(m_headerWidget);
+    headerLayout->setContentsMargins(24, 24, 24, 12);
+    headerLayout->setSpacing(0);
 
-    m_titleLabel = new QLabel(bodyContainer);
+    m_titleLabel = new QLabel(m_headerWidget);
     m_titleLabel->setStyleSheet(QStringLiteral(
         "QLabel { background: transparent; font-size: 20px; font-weight: 600; color: #1b1b1b; }"));
     m_titleLabel->setWordWrap(true);
     m_titleLabel->setVisible(false);
-    m_bodyLayout->addWidget(m_titleLabel);
+    headerLayout->addWidget(m_titleLabel);
+    m_headerWidget->setVisible(false);
+    m_cardLayout->addWidget(m_headerWidget);
 
-    m_messageLabel = new QLabel(bodyContainer);
+    // WinUI 3 ContentDialog scrollable DialogSpace
+    m_bodyScrollArea = new QScrollArea(m_contentWidget);
+    m_bodyScrollArea->setObjectName("fluentDialogScrollArea");
+    m_bodyScrollArea->setWidgetResizable(true);
+    m_bodyScrollArea->setFrameShape(QFrame::NoFrame);
+    m_bodyScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_bodyScrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    if (m_bodyScrollArea->viewport()) {
+        m_bodyScrollArea->viewport()->setAutoFillBackground(false);
+    }
+    m_bodyScrollArea->setStyleSheet(QStringLiteral(
+        "QScrollArea#fluentDialogScrollArea { background: transparent; border: none; }"
+        "QScrollArea#fluentDialogScrollArea > QWidget > QWidget { background: transparent; }"
+        "QScrollBar:vertical { border: none; background: transparent; width: 6px; margin: 4px 2px 4px 0; }"
+        "QScrollBar::handle:vertical { background: rgba(0, 0, 0, 0.22); border-radius: 3px; min-height: 24px; }"
+        "QScrollBar::handle:vertical:hover { background: rgba(0, 0, 0, 0.38); }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"));
+
+    m_bodyContainer = new QWidget(m_bodyScrollArea);
+    m_bodyContainer->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+    m_bodyContainer->setMinimumWidth(0);
+    m_bodyContainer->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    m_bodyLayout = new QVBoxLayout(m_bodyContainer);
+    m_bodyLayout->setContentsMargins(24, 24, 24, 20);
+    m_bodyLayout->setSpacing(12); // ContentDialogTitleMargin: 0, 0, 0, 12
+
+    m_messageLabel = new QLabel(m_bodyContainer);
     m_messageLabel->setStyleSheet(QStringLiteral(
         "QLabel { background: transparent; font-size: 14px; font-weight: 400; color: #1b1b1b; }"));
     m_messageLabel->setWordWrap(true);
@@ -72,7 +103,8 @@ void FluentDialog::setupUi() {
     // Trailing spacer so contentLayout()->insertWidget(count() - 1, w) inserts above this spacer
     m_bodyLayout->addSpacing(2);
 
-    m_cardLayout->addWidget(bodyContainer, 1);
+    m_bodyScrollArea->setWidget(m_bodyContainer);
+    m_cardLayout->addWidget(m_bodyScrollArea, 1);
 
     // WinUI 3 ContentDialog CommandSpace Footer (#F3F3F3 painted in paintEvent)
     m_footerWidget = new QWidget(m_contentWidget);
@@ -86,8 +118,8 @@ void FluentDialog::setupUi() {
     m_cardLayout->addWidget(m_footerWidget);
 
     // WinUI 3 ContentDialog width constraints (MinWidth 320..360, MaxWidth 548)
-    m_contentWidget->setMinimumWidth(368);
-    m_contentWidget->setMaximumWidth(480);
+    m_contentWidget->setMinimumWidth(m_minCardWidth);
+    m_contentWidget->setMaximumWidth(m_maxCardWidth);
 
     m_outerLayout = new QVBoxLayout(this);
     m_outerLayout->setContentsMargins(16, 16, 16, 16);
@@ -96,13 +128,29 @@ void FluentDialog::setupUi() {
 }
 
 void FluentDialog::setDialogTitle(const QString& title) {
+    const bool hasTitle = !title.isEmpty();
     m_titleLabel->setText(title);
-    m_titleLabel->setVisible(!title.isEmpty());
+    m_titleLabel->setVisible(hasTitle);
+    if (m_headerWidget) {
+        m_headerWidget->setVisible(hasTitle);
+    }
+    if (m_bodyLayout) {
+        m_bodyLayout->setContentsMargins(24, hasTitle ? 0 : 24, 24, 20);
+    }
 }
 
 void FluentDialog::setMessage(const QString& msg) {
     m_messageLabel->setText(msg);
     m_messageLabel->setVisible(!msg.isEmpty());
+}
+
+void FluentDialog::setCardWidthRange(int minWidth, int maxWidth) {
+    m_minCardWidth = qMax(280, minWidth);
+    m_maxCardWidth = qMax(m_minCardWidth, maxWidth);
+    if (m_contentWidget) {
+        m_contentWidget->setMinimumWidth(m_minCardWidth);
+        m_contentWidget->setMaximumWidth(m_maxCardWidth);
+    }
 }
 
 QVBoxLayout* FluentDialog::contentLayout() const {
@@ -241,29 +289,108 @@ void FluentDialog::paintEvent(QPaintEvent*) {
 }
 
 void FluentDialog::syncDialogGeometry() {
-    if (hasVisibleHostWindow()) {
-        QWidget* topWin = hostTopWindow();
+    QWidget* topWin = hasVisibleHostWindow() ? hostTopWindow() : nullptr;
+    QScreen* screen = (topWin && topWin->screen()) ? topWin->screen() : QApplication::primaryScreen();
+    const QRect availRect = screen ? screen->availableGeometry() : QRect(0, 0, 1280, 720);
+
+    int maxCardW = 0;
+    int maxCardH = 0;
+    if (topWin) {
         m_outerLayout->setContentsMargins(24, 24, 24, 24);
-        m_contentWidget->adjustSize();
-        setGeometry(topWin->geometry());
+        maxCardW = qMax(280, qMin(m_maxCardWidth, topWin->width() - 48));
+        maxCardH = qMax(220, qMin(topWin->height() - 48, static_cast<int>(availRect.height() * 0.85)));
     } else {
         m_outerLayout->setContentsMargins(14, 14, 14, 14);
-        if (layout()) {
-            layout()->activate();
+        maxCardW = qMax(280, qMin(m_maxCardWidth, availRect.width() - 48));
+        maxCardH = qMax(220, static_cast<int>(availRect.height() * 0.80) - 28);
+    }
+    const int minCardW = qMin(m_minCardWidth, maxCardW);
+
+    if (m_headerWidget && m_headerWidget->layout()) {
+        m_headerWidget->layout()->activate();
+    }
+    if (m_bodyLayout) {
+        m_bodyLayout->activate();
+    }
+    if (m_buttonLayout) {
+        m_buttonLayout->activate();
+    }
+
+    int naturalW = minCardW;
+    if (m_headerWidget && m_headerWidget->isVisible()) {
+        naturalW = qMax(naturalW, m_headerWidget->sizeHint().width() + 2);
+    }
+    if (m_bodyLayout) {
+        naturalW = qMax(naturalW, m_bodyLayout->sizeHint().width() + 2);
+    }
+    if (m_footerWidget && m_footerWidget->isVisible()) {
+        naturalW = qMax(naturalW, m_footerWidget->sizeHint().width() + 2);
+    }
+    const int targetCardW = qBound(minCardW, naturalW, maxCardW);
+    const int innerW = qMax(100, targetCardW - 2);
+
+    int headerH = 0;
+    if (m_headerWidget && m_headerWidget->isVisible()) {
+        headerH = m_headerWidget->hasHeightForWidth()
+                      ? m_headerWidget->heightForWidth(innerW)
+                      : m_headerWidget->sizeHint().height();
+    }
+
+    int footerH = 0;
+    if (m_footerWidget && m_footerWidget->isVisible()) {
+        footerH = m_footerWidget->sizeHint().height();
+    }
+
+    int bodyNaturalH = 0;
+    if (m_bodyLayout) {
+        const int hfw = m_bodyLayout->hasHeightForWidth()
+                            ? m_bodyLayout->heightForWidth(innerW)
+                            : m_bodyLayout->sizeHint().height();
+        bodyNaturalH = qMax(hfw, m_bodyLayout->minimumSize().height());
+    }
+
+    const int maxScrollH = qMax(80, maxCardH - headerH - footerH - 2);
+    const bool needsScroll = bodyNaturalH > maxScrollH;
+    int scrollH = bodyNaturalH;
+    if (m_bodyScrollArea) {
+        m_bodyScrollArea->setVerticalScrollBarPolicy(needsScroll ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+        if (needsScroll) {
+            // Re-measure accounting for the vertical scrollbar width when scrolling is active
+            const int sbW = m_bodyScrollArea->verticalScrollBar()
+                                ? qMax(6, m_bodyScrollArea->verticalScrollBar()->sizeHint().width())
+                                : 8;
+            const int scrollInnerW = qMax(100, innerW - sbW);
+            const int adjustedH = m_bodyLayout
+                                      ? qMax(m_bodyLayout->hasHeightForWidth()
+                                                 ? m_bodyLayout->heightForWidth(scrollInnerW)
+                                                 : m_bodyLayout->sizeHint().height(),
+                                             m_bodyLayout->minimumSize().height())
+                                      : bodyNaturalH;
+            scrollH = qMin(maxScrollH, adjustedH);
         }
-        m_contentWidget->adjustSize();
-        adjustSize();
-        if (QScreen* screen = QApplication::primaryScreen()) {
-            const QRect avail = screen->availableGeometry();
-            move(avail.left() + (avail.width() - width()) / 2,
-                 avail.top() + (avail.height() - height()) / 2);
-        }
+        m_bodyScrollArea->setFixedHeight(scrollH);
+    }
+
+    const int finalCardH = qMin(maxCardH, headerH + scrollH + footerH + 2);
+    m_contentWidget->setFixedSize(targetCardW, finalCardH);
+
+    if (topWin) {
+        setMinimumSize(0, 0);
+        setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+        setGeometry(topWin->geometry());
+    } else {
+        setFixedSize(targetCardW + 28, finalCardH + 28);
+        move(availRect.left() + (availRect.width() - width()) / 2,
+             availRect.top() + (availRect.height() - height()) / 2);
     }
 }
 
 void FluentDialog::showEvent(QShowEvent* event) {
     rebuildButtonLayout();
     syncDialogGeometry();
+    if (m_bodyScrollArea && m_bodyScrollArea->verticalScrollBar()) {
+        m_bodyScrollArea->verticalScrollBar()->setValue(0);
+    }
 
     raise();
     activateWindow();

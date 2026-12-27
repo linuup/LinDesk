@@ -39,7 +39,7 @@
         <source>Version: %1
 
 %2</source>
-        <translation>
+        <translation type="vanished">
 %2</translation>
     </message>
     <message>

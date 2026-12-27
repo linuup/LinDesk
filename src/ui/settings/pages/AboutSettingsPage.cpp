@@ -9,8 +9,81 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QIcon>
+#include <QRegularExpression>
 
 using namespace SettingsUICommon;
+
+namespace {
+
+QString formatInlineMarkdown(const QString& rawLine)
+{
+    QString html = rawLine.toHtmlEscaped();
+    static const QRegularExpression boldRe(QStringLiteral(R"(\*\*([^*]+)\*\*)"));
+    html.replace(boldRe, QStringLiteral("<b style=\"color:#1b1b1b;\">\\1</b>"));
+    static const QRegularExpression codeRe(QStringLiteral(R"(`([^`]+)`)"));
+    html.replace(codeRe, QStringLiteral("<code style=\"background:#efefef;color:#1b1b1b;\">\\1</code>"));
+    return html;
+}
+
+QString formatReleaseNotesHtml(const QString& rawNotes)
+{
+    const QString trimmed = rawNotes.trimmed();
+    if (trimmed.isEmpty()) {
+        return QString();
+    }
+
+    QString html;
+    html.reserve(trimmed.size() * 2);
+    const QStringList lines = trimmed.split(QRegularExpression(QStringLiteral(R"(\r?\n)")));
+    bool firstBlock = true;
+    static const QRegularExpression headingRe(QStringLiteral(R"(^(#{1,6})\s+(.+)$)"));
+    static const QRegularExpression bulletRe(QStringLiteral(R"(^[-*+]\s+(.+)$)"));
+
+    for (const QString& rawLine : lines) {
+        const QString line = rawLine.trimmed();
+        if (line.isEmpty()) {
+            continue;
+        }
+
+        const QRegularExpressionMatch hMatch = headingRe.match(line);
+        if (hMatch.hasMatch()) {
+            const int level = hMatch.captured(1).size();
+            const QString text = formatInlineMarkdown(hMatch.captured(2).trimmed());
+            const int topMargin = firstBlock ? 0 : (level <= 3 ? 10 : 8);
+            const int fontSize = level <= 3 ? 13 : 12;
+            html += QStringLiteral(
+                        "<div style=\"margin-top:%1px;margin-bottom:3px;font-size:%2px;"
+                        "font-weight:600;color:#1b1b1b;\">%3</div>")
+                        .arg(topMargin)
+                        .arg(fontSize)
+                        .arg(text);
+            firstBlock = false;
+            continue;
+        }
+
+        const QRegularExpressionMatch bMatch = bulletRe.match(line);
+        if (bMatch.hasMatch()) {
+            const QString text = formatInlineMarkdown(bMatch.captured(1).trimmed());
+            html += QStringLiteral(
+                        "<div style=\"margin-top:2px;margin-bottom:2px;margin-left:8px;"
+                        "font-size:12px;color:#424242;line-height:1.45;\">&bull;&nbsp;&nbsp;%1</div>")
+                        .arg(text);
+            firstBlock = false;
+            continue;
+        }
+
+        html += QStringLiteral(
+                    "<div style=\"margin-top:%1px;margin-bottom:2px;font-size:12px;"
+                    "color:#424242;line-height:1.45;\">%2</div>")
+                    .arg(firstBlock ? 0 : 4)
+                    .arg(formatInlineMarkdown(line));
+        firstBlock = false;
+    }
+
+    return html;
+}
+
+} // namespace
 
 AboutSettingsPage::AboutSettingsPage(QWidget* parent)
     : QWidget(parent)
@@ -147,8 +220,9 @@ void AboutSettingsPage::initUI()
     notesLayout->addWidget(m_notesHeaderLabel);
 
     m_updateNotesLabel = new QLabel(m_notesContainer);
+    m_updateNotesLabel->setTextFormat(Qt::RichText);
     m_updateNotesLabel->setStyleSheet(QStringLiteral(
-        "QLabel { background: transparent; color: #5c5c5c; font-size: 12px; font-weight: 400; line-height: 1.4; }"));
+        "QLabel { background: transparent; color: #424242; font-size: 12px; font-weight: 400; }"));
     m_updateNotesLabel->setWordWrap(true);
     notesLayout->addWidget(m_updateNotesLabel);
 
@@ -218,13 +292,16 @@ void AboutSettingsPage::startUpdateCheck()
             }
 
             m_updateStatusLabel->setText(tr("New version available: LinDesk %1").arg(info.version));
+            const QString notesText = info.notes.trimmed();
+            const QString notesHtml = notesText.isEmpty()
+                                          ? tr("No release notes provided.").toHtmlEscaped()
+                                          : formatReleaseNotesHtml(notesText);
             if (m_notesContainer) {
                 if (m_notesHeaderLabel) {
                     m_notesHeaderLabel->setText(tr("What's new in v%1").arg(info.version));
                 }
                 if (m_updateNotesLabel) {
-                    const QString notesText = info.notes.trimmed();
-                    m_updateNotesLabel->setText(notesText.isEmpty() ? tr("No release notes provided.") : notesText);
+                    m_updateNotesLabel->setText(notesHtml);
                 }
                 m_notesContainer->show();
             }
@@ -239,7 +316,27 @@ void AboutSettingsPage::startUpdateCheck()
 
             FluentDialog* dialog = new FluentDialog(this);
             dialog->setDialogTitle(tr("New Version Available"));
-            dialog->setMessage(tr("Version: %1\n\n%2").arg(info.version, info.notes));
+            dialog->setCardWidthRange(440, 520);
+            dialog->setMessage(tr("Version %1").arg(info.version));
+
+            QWidget* notesBox = new QWidget(dialog);
+            notesBox->setObjectName(QStringLiteral("updateDialogNotesBox"));
+            notesBox->setStyleSheet(QStringLiteral(
+                "QWidget#updateDialogNotesBox { background: #f9f9f9; border: 1px solid #e5e5e5; border-radius: 6px; }"));
+            QVBoxLayout* notesBoxLayout = new QVBoxLayout(notesBox);
+            notesBoxLayout->setContentsMargins(14, 12, 14, 12);
+            notesBoxLayout->setSpacing(0);
+
+            QLabel* notesBoxLabel = new QLabel(notesBox);
+            notesBoxLabel->setTextFormat(Qt::RichText);
+            notesBoxLabel->setWordWrap(true);
+            notesBoxLabel->setStyleSheet(QStringLiteral(
+                "QLabel { background: transparent; color: #424242; font-size: 12px; font-weight: 400; }"));
+            notesBoxLabel->setText(notesHtml);
+            notesBoxLayout->addWidget(notesBoxLabel);
+
+            dialog->contentLayout()->insertWidget(dialog->contentLayout()->count() - 1, notesBox);
+
             dialog->addActionButton(tr("Update Now"), FluentDialog::ActionType::Primary, [this, info]() {
                 m_pendingUpdate = info;
                 startUpdateDownload();
