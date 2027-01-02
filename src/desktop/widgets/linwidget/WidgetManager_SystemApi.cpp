@@ -21,13 +21,33 @@ void WidgetManager::handleSystemInfoRequest(const QJsonObject& message)
         return;
     }
 
-    if (action == QStringLiteral("snapshot")) {
-        QJsonObject data;
-        if (m_systemInfoState) {
-            QMutexLocker lock(&m_systemInfoState->mutex);
-            data = m_systemInfoState->service.snapshot();
+    auto dispatchAsyncQuery = [this, instanceId, requestId, action](bool isCategory) {
+        if (!m_systemInfoState) {
+            sendSystemInfoResponse(instanceId, requestId, action, true, QJsonObject());
+            return;
         }
-        sendSystemInfoResponse(instanceId, requestId, action, true, data);
+        QPointer<WidgetManager> self(this);
+        const std::shared_ptr<SystemInfoState> state = m_systemInfoState;
+        QThreadPool::globalInstance()->start([self, state, instanceId, requestId, action, isCategory]() {
+            QJsonObject data;
+            {
+                QMutexLocker lock(&state->mutex);
+                data = isCategory ? state->service.categorySnapshot(action) : state->service.snapshot();
+            }
+            if (!self) {
+                return;
+            }
+            QMetaObject::invokeMethod(self, [self, instanceId, requestId, action, data]() {
+                if (!self || !self->m_instances.contains(instanceId)) {
+                    return;
+                }
+                self->sendSystemInfoResponse(instanceId, requestId, action, true, data);
+            }, Qt::QueuedConnection);
+        });
+    };
+
+    if (action == QStringLiteral("snapshot")) {
+        dispatchAsyncQuery(false);
         return;
     }
     const QStringList categories {
@@ -41,12 +61,7 @@ void WidgetManager::handleSystemInfoRequest(const QJsonObject& message)
         QStringLiteral("uptime")
     };
     if (categories.contains(action)) {
-        QJsonObject data;
-        if (m_systemInfoState) {
-            QMutexLocker lock(&m_systemInfoState->mutex);
-            data = m_systemInfoState->service.categorySnapshot(action);
-        }
-        sendSystemInfoResponse(instanceId, requestId, action, true, data);
+        dispatchAsyncQuery(true);
         return;
     }
 
@@ -65,12 +80,7 @@ void WidgetManager::handleSystemInfoRequest(const QJsonObject& message)
         m_systemInfoWatches.insert(watchKey, entry);
         updateSystemInfoPollSchedule();
 
-        QJsonObject initialSnapshot;
-        if (m_systemInfoState) {
-            QMutexLocker lock(&m_systemInfoState->mutex);
-            initialSnapshot = m_systemInfoState->service.snapshot();
-        }
-        sendSystemInfoResponse(instanceId, requestId, action, true, initialSnapshot);
+        dispatchAsyncQuery(false);
         return;
     }
 

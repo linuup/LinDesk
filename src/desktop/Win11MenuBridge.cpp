@@ -4,21 +4,49 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QThread>
 #include <QUuid>
 
 #include <Windows.h>
 #include <algorithm>
+#include <atomic>
 #include <thread>
 
 namespace {
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\LinDesk.Win11MenuHost";
 constexpr int kHostStartupWaitMs = 1800;
-constexpr int kPipeConnectStepMs = 60;
+constexpr int kUiHostLaunchWaitMs = 800;
+constexpr int kUiConcurrentWarmupWaitMs = 600;
 constexpr DWORD kMaxMessageSize = 1024 * 1024;
+std::atomic<bool> s_hostLaunching{false};
+
+bool isOnUiThread()
+{
+    return QCoreApplication::instance() &&
+           QThread::currentThread() == QCoreApplication::instance()->thread();
+}
+
+void pumpUiWhileWaiting()
+{
+    if (!isOnUiThread()) {
+        return;
+    }
+    // Pump CEF work and non-input Win32/Qt messages (activation, focus, paint, timers)
+    // so SetForegroundWindow cross-process calls never deadlock and Windows doesn't flag the window hung.
+    LinWidgetRuntimeBridge::instance().doMessageLoopWork();
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 8);
+}
+
+struct LaunchFlagGuard {
+    std::atomic<bool>& flag;
+    ~LaunchFlagGuard() { flag.store(false); }
+};
 
 QString hostExecutablePath()
 {
@@ -45,8 +73,10 @@ QString hostExecutablePath()
 
 bool waitForPipe(int timeoutMs)
 {
-    int waited = 0;
-    while (waited <= timeoutMs) {
+    const bool uiThread = isOnUiThread();
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() <= timeoutMs) {
         if (WaitNamedPipeW(kPipeName, 20)) {
             return true;
         }
@@ -56,8 +86,11 @@ bool waitForPipe(int timeoutMs)
             return false;
         }
 
-        LinWidgetRuntimeBridge::instance().doMessageLoopWork();
-        waited += 20;
+        if (uiThread) {
+            pumpUiWhileWaiting();
+        } else {
+            Sleep(20);
+        }
     }
 
     return false;
@@ -85,10 +118,7 @@ bool readAll(HANDLE pipe, void* data, DWORD size)
     while (remaining > 0) {
         DWORD bytesAvailable = 0;
         if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &bytesAvailable, nullptr)) {
-            const DWORD err = GetLastError();
-            if (err == ERROR_BROKEN_PIPE || err == ERROR_PIPE_NOT_CONNECTED) {
-                return false;
-            }
+            return false;
         }
         if (bytesAvailable > 0) {
             const DWORD toRead = (std::min)(remaining, bytesAvailable);
@@ -101,8 +131,8 @@ bool readAll(HANDLE pipe, void* data, DWORD size)
             continue;
         }
 
-        // Win11MenuIsland 菜单正在展示中，保持 CEF 消息泵运转与桌面画布重绘，确保壁纸动画极致丝滑
-        LinWidgetRuntimeBridge::instance().doMessageLoopWork();
+        // Win11MenuIsland 菜单展示期间保持 CEF 与非输入 Win32/Qt 消息泵运转
+        pumpUiWhileWaiting();
         Sleep(8);
     }
     return true;
@@ -141,7 +171,17 @@ bool readMessage(HANDLE pipe, QByteArray* payload)
 
 bool Win11MenuBridge::ensureHostRunning()
 {
-    if (waitForPipe(80)) {
+    const bool uiThread = isOnUiThread();
+    if (waitForPipe(uiThread ? 40 : 80)) {
+        return true;
+    }
+
+    if (s_hostLaunching.exchange(true)) {
+        return waitForPipe(uiThread ? kUiConcurrentWarmupWaitMs : kHostStartupWaitMs);
+    }
+    LaunchFlagGuard launchGuard{s_hostLaunching};
+
+    if (waitForPipe(20)) {
         return true;
     }
 
@@ -162,7 +202,7 @@ bool Win11MenuBridge::ensureHostRunning()
         return false;
     }
 
-    return waitForPipe(kHostStartupWaitMs);
+    return waitForPipe(uiThread ? kUiHostLaunchWaitMs : kHostStartupWaitMs);
 }
 
 bool Win11MenuBridge::sendRequest(const QByteArray& payload, QByteArray* response)

@@ -630,6 +630,9 @@ void CefManager::doMessageLoopWork()
     if (!m_initialized) {
         return;
     }
+    if (QThread::currentThread() != this->thread()) {
+        return;
+    }
     if (m_inMessageLoopWork) {
         m_reentrancyDetected = true;
         return;
@@ -650,6 +653,14 @@ void CefManager::doMessageLoopWork()
 void CefManager::scheduleMessagePumpWork(qint64 delayMs)
 {
     if (!m_initialized || !m_pumpWorkTimer) {
+        return;
+    }
+    if (QThread::currentThread() != this->thread()) {
+        QMetaObject::invokeMethod(
+            this,
+            "scheduleMessagePumpWork",
+            Qt::QueuedConnection,
+            Q_ARG(qint64, delayMs));
         return;
     }
     if (m_inMessageLoopWork) {

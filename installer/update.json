@@ -1,10 +1,10 @@
 {
-  "version": "2.2.1",
+  "version": "2.2.2",
   "channel": "stable",
-  "url": "https://github.com/linuup/LinDesk/releases/download/v2.2.1/LinDesk_Setup_2.2.1_x64.exe",
-  "sha256": "a4cc1d637a1f931f4c1dbf93e3d68d292f86d430b937c245ce9a3c08832b400c",
-  "notes": "- 重构弹窗为固定标题与底部按钮加中间可滚动内容区，解决更新日志过长导致确认按钮被裁切的问题\n- 更新检测自动剔除校验和段落，关于页与更新弹窗改用结构化卡片排版展示更新日志\n- 优化弹窗按宿主窗口与屏幕高度自适应限高逻辑，长文本默认置顶显示并启用细滚动条",
-  "publishedAt": "2026-12-27T18:12:50Z",
+  "url": "https://github.com/linuup/LinDesk/releases/download/v2.2.2/LinDesk_Setup_2.2.2_x64.exe",
+  "sha256": "15f891b296321e3adc917a4a96fefc1ed983ffadb7ec0a01cfa4774779466c0c",
+  "notes": "- 修复首次启动阶段后台预热与 CEF 外部消息泵跨线程竞争导致的界面卡死问题\n- 消除 Win11 右键宿主双进程启动竞态与跨进程消息死锁，补齐异常开启回退保护\n- 将 Win11 菜单动态图标缓存迁至用户可写目录，补齐外壳菜单异常保护与消息钩子节流\n- 将系统硬件监控首次采集请求改为异步执行，避免冷启动探测阻塞桌面主线程",
+  "publishedAt": "2027-01-02T07:31:17Z",
   "minSupportedVersion": "1.0.0",
   "runtime": {
     "version": "1.0.0",

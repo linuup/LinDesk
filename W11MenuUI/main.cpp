@@ -18,6 +18,8 @@ namespace
     constexpr wchar_t kWindowClassName[] = L"LinDeskWin11MenuIslandHost";
     constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\LinDesk.Win11MenuHost";
     constexpr UINT kShowMenuMessage = WM_APP + 41;
+    constexpr UINT_PTR kOpenVerifyTimerId = 1001;
+    constexpr UINT kOpenVerifyTimeoutMs = 500;
     constexpr int kAnchorWindowSize = 48;
     constexpr int kAnchorOffset = 40;
     constexpr DWORD kMaxMessageSize = 1024 * 1024;
@@ -173,7 +175,27 @@ namespace
         path.make_preferred();
         std::wstring value = path.wstring();
         std::replace(value.begin(), value.end(), L'\\', L'/');
-        return L"file:///" + value;
+        std::wstring encoded;
+        encoded.reserve(value.size() + 16);
+        for (wchar_t ch : value)
+        {
+            switch (ch)
+            {
+            case L'%':
+                encoded += L"%25";
+                break;
+            case L'#':
+                encoded += L"%23";
+                break;
+            case L'?':
+                encoded += L"%3F";
+                break;
+            default:
+                encoded.push_back(ch);
+                break;
+            }
+        }
+        return L"file:///" + encoded;
     }
 
     std::wstring Utf8ToWide(std::string_view value)
@@ -327,12 +349,25 @@ namespace
 
     wuxc::IconElement CreateMenuIcon(std::wstring const& fileName)
     {
-        if (fileName.empty() || g_state.assetDirectory.empty())
+        if (fileName.empty())
         {
             return nullptr;
         }
 
-        const auto path = g_state.assetDirectory / fileName;
+        const std::filesystem::path candidate(fileName);
+        std::filesystem::path path;
+        if (candidate.is_absolute())
+        {
+            path = candidate;
+        }
+        else
+        {
+            if (g_state.assetDirectory.empty())
+            {
+                return nullptr;
+            }
+            path = g_state.assetDirectory / candidate;
+        }
         if (!std::filesystem::exists(path))
         {
             return nullptr;
@@ -379,6 +414,11 @@ namespace
 
             std::lock_guard<std::mutex> lock(g_state.pipeMutex);
             g_state.currentPipe = INVALID_HANDLE_VALUE;
+        }
+
+        if (g_state.hostWindow)
+        {
+            KillTimer(g_state.hostWindow, kOpenVerifyTimerId);
         }
 
         if (g_state.responseSentEvent)
@@ -667,6 +707,7 @@ namespace
 
         g_state.menuShown = true;
         g_state.menu.ShowAt(g_state.anchor, options);
+        SetTimer(g_state.hostWindow, kOpenVerifyTimerId, kOpenVerifyTimeoutMs, nullptr);
     }
 
     void HandleShowMenuRequest()
@@ -831,6 +872,18 @@ namespace
         case kShowMenuMessage:
             HandleShowMenuRequest();
             return 0;
+
+        case WM_TIMER:
+            if (wParam == kOpenVerifyTimerId)
+            {
+                KillTimer(hwnd, kOpenVerifyTimerId);
+                if (!g_state.responseSent && !(g_state.menu && g_state.menu.IsOpen()))
+                {
+                    SendMenuResult(L"failed");
+                }
+                return 0;
+            }
+            break;
 
         case WM_KEYDOWN:
             if (wParam == VK_ESCAPE)

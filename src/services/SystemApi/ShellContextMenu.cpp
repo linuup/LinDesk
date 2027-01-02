@@ -37,7 +37,12 @@ static VOID CALLBACK MenuPumpTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, D
 static LRESULT CALLBACK MenuMsgFilterHookProc(int nCode, WPARAM wParam, LPARAM lParam)
 {
     if (nCode == MSGF_MENU) {
-        LinWidgetRuntimeBridge::instance().doMessageLoopWork();
+        static ULONGLONG s_lastHookPumpMs = 0;
+        const ULONGLONG nowMs = GetTickCount64();
+        if (nowMs - s_lastHookPumpMs >= 16) {
+            s_lastHookPumpMs = nowMs;
+            LinWidgetRuntimeBridge::instance().doMessageLoopWork();
+        }
     }
     return CallNextHookEx(s_hMenuMsgFilterHook, nCode, wParam, lParam);
 }
@@ -2363,7 +2368,7 @@ bool ShellContextMenu::prepareDesktopBackgroundMenuSnapshot(HWND hwnd, ShellMenu
         return false;
     }
 
-    const HRESULT queryHr = m_contextMenu->QueryContextMenu(hMenu.get(), 0, MIN_SHELL_MENU_ID, MAX_SHELL_MENU_ID,
+    const HRESULT queryHr = SafeQueryContextMenu(m_contextMenu.get(), hMenu.get(), 0, MIN_SHELL_MENU_ID, MAX_SHELL_MENU_ID,
         CMF_NORMAL | CMF_EXPLORE | CMF_CANRENAME);
     if (FAILED(queryHr)) {
         return false;
@@ -2389,7 +2394,7 @@ bool ShellContextMenu::prepareDesktopBackgroundMenuSnapshot(HWND hwnd, ShellMenu
         newMenuInfo.cbSize = sizeof(newMenuInfo);
         newMenuInfo.fMask = MIIM_SUBMENU;
         if (GetMenuItemInfoW(hMenu.get(), static_cast<UINT>(newMenuPos), TRUE, &newMenuInfo) && newMenuInfo.hSubMenu) {
-            m_contextMenu->HandleMenuMsg2(WM_INITMENUPOPUP,
+            SafeHandleMenuMsg2(m_contextMenu.get(), WM_INITMENUPOPUP,
                 reinterpret_cast<WPARAM>(newMenuInfo.hSubMenu),
                 MAKELPARAM(newMenuPos, FALSE),
                 nullptr);

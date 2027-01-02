@@ -214,12 +214,12 @@ QString saveShellMenuBitmapIcon(HBITMAP bitmap, const QString& commandId, const 
         return QString();
     }
 
-    // 文件名带源尺寸标记，源尺寸升级后旧的低分辨率缓存自动失效
+    // 文件名带源尺寸标记，写入用户可写缓存目录，避免 Program Files 无写权限导致缓存失效
     const QString fileName = QStringLiteral("%1_%2_s32.png").arg(prefix, sanitizeIconFileName(commandId));
-    const QString basePath = QCoreApplication::applicationDirPath() + QStringLiteral("/Win11ContextMenu");
+    const QString basePath = QDir(AppPaths::userLocalConfigDir()).filePath(QStringLiteral("Win11ContextMenu"));
     const QString lightFile = basePath + QStringLiteral("/light/") + fileName;
     if (QFile::exists(lightFile)) {
-        return fileName;
+        return QDir::toNativeSeparators(lightFile);
     }
 
     QPixmap pixmap = QtWin::fromHBITMAP(bitmap, QtWin::HBitmapAlpha);
@@ -245,7 +245,7 @@ QString saveShellMenuBitmapIcon(HBITMAP bitmap, const QString& commandId, const 
         saved = normalizedPixmap.save(dir.filePath(fileName), "PNG") || saved;
     }
 
-    return saved ? fileName : QString();
+    return saved ? QDir::toNativeSeparators(lightFile) : QString();
 }
 
 QString shellMenuDisplayText(const std::wstring& text)
